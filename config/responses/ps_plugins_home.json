@@ -1,0 +1,55 @@
+{
+  "sections": [
+    {
+      "id": "featured",
+      "title": "Featured",
+      "url_slug": "featured",
+      "plugins": [
+        {
+          "id": "plugin_connector_1p_write_like_me",
+          "name": "write_like_me",
+          "canonical_app_id": "connector_openai_write_like_me",
+          "display_name": "Reference my writing style",
+          "short_description": "",
+          "description": "",
+          "requires_local_executor": false,
+          "is_template": false,
+          "installation_policy": "AVAILABLE",
+          "keywords": [],
+          "icon_url": null,
+          "icon_url_dark": null,
+          "status": "ENABLED",
+          "disabled_reason": null,
+          "disabled_skill_names": [],
+          "release": {
+            "display_name": "Reference my writing style",
+            "description": "",
+            "version": "1.0.0",
+            "keywords": [],
+            "app_ids": [],
+            "app_templates": [],
+            "skills": [],
+            "mcp_servers": [],
+            "requires_local_executor": false,
+            "interface": {
+              "display_name": "Reference my writing style",
+              "short_description": "",
+              "long_description": "",
+              "developer_name": "OpenAI",
+              "category": null,
+              "capabilities": [],
+              "logo_url": null,
+              "logo_url_dark": null,
+              "composer_icon_url": null,
+              "composer_icon_dark_url": null,
+              "privacy_policy_url": null,
+              "terms_of_service_url": null,
+              "website_url": null,
+              "screenshot_urls": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "token": "local-sentinel-chat-requirements-token",
+  "force_login": false,
+  "proofofwork": {
+    "required": false
+  },
+  "turnstile": {
+    "required": false
+  }
+}

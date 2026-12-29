@@ -1,0 +1,7 @@
+{
+  "plugins": [],
+  "pagination": {
+    "next_page_token": null
+  },
+  "auth_capability_connector_ids": []
+}

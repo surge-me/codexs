@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "id": "client_local_first_party_1",
+      "name": "ChatGPT Local",
+      "client_app_type": "first_party",
+      "logo_uri": null,
+      "scopes": ["openid", "profile", "email"],
+      "client_type": "first_party",
+      "resource_grants": [],
+      "disconnect_target": {"type": "user_grant"}
+    }
+  ],
+  "third_party_items": [
+    {
+      "id": "client_local_app_1",
+      "name": "Local Test App",
+      "client_app_type": "oai_apps",
+      "logo_uri": null,
+      "scopes": ["openid", "profile", "email"],
+      "client_type": "app",
+      "resource_grants": [],
+      "disconnect_target": {"type": "user_grant"}
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "enabled": true,
+  "name_user_message": "",
+  "role_user_message": "",
+  "other_user_message": "",
+  "traits_model_message": "",
+  "personality_type_selection": "default",
+  "personality_traits": {
+    "warm": "default",
+    "enthusiastic": "default",
+    "emoji": "default",
+    "scannable": "default"
+  },
+  "disabled_tools": [],
+  "responsePresentation": "rich",
+  "instantAnswersEnabled": false,
+  "taskSuggestionsEnabled": false,
+  "hiveReferencedInInternalKnowledge": false,
+  "m3mEnabled": false,
+  "m3mOptedOut": false,
+  "voiceEnabled": false,
+  "fileLibraryAutoReferenceEnabled": false,
+  "connectorSearchEnabled": false,
+  "sunshineEnabled": false,
+  "moonshineEnabled": false,
+  "memoryInSearchEnabled": false,
+  "imageGenEnabled": false,
+  "businessProfileMarketingEmailOptIn": false
+}

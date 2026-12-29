@@ -1,0 +1,8 @@
+{
+  "is_enabled": false,
+  "payment_method": null,
+  "recharge_threshold": null,
+  "recharge_target": null,
+  "recharge_monthly_limit": null,
+  "auto_reload_credit_discount_policy": null
+}

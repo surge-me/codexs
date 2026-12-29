@@ -1,0 +1,43 @@
+{
+  "plugins": [
+    {
+      "id": "plugin_connector_1p_write_like_me",
+      "name": "write_like_me",
+      "canonical_app_id": "connector_openai_write_like_me",
+      "status": "ENABLED",
+      "disabled_reason": null,
+      "installation_policy": "AVAILABLE",
+      "disabled_skill_names": [],
+      "release": {
+        "display_name": "Reference my writing style",
+        "description": "",
+        "version": "1.0.0",
+        "keywords": [],
+        "app_ids": [],
+        "app_templates": [],
+        "skills": [],
+        "mcp_servers": [],
+        "requires_local_executor": false,
+        "interface": {
+          "display_name": "Reference my writing style",
+          "short_description": "",
+          "long_description": "",
+          "developer_name": "OpenAI",
+          "category": null,
+          "capabilities": [],
+          "logo_url": null,
+          "logo_url_dark": null,
+          "composer_icon_url": null,
+          "composer_icon_dark_url": null,
+          "privacy_policy_url": null,
+          "terms_of_service_url": null,
+          "website_url": null,
+          "screenshot_urls": []
+        }
+      }
+    }
+  ],
+  "pagination": {
+    "next_page_token": null
+  }
+}

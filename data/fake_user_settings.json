@@ -1,0 +1,24 @@
+{
+  "default_password_manager": "openai_passwords",
+  "enable_flora_network_access": true,
+  "hive_referenced_in_internal_knowledge": false,
+  "m3m": true,
+  "model_picker_reasoning_effort_visibility": {
+    "enabled": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+      "ultra",
+      "persistent"
+    ],
+    "source": "user",
+    "uses_defaults": false
+  },
+  "response_presentation": {
+    "mode": "rich"
+  },
+  "training_allowed": false,
+  "voice_enabled": true
+}

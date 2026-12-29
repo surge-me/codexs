@@ -1,0 +1,9 @@
+{
+  "browser_available": false,
+  "default_password_manager": null,
+  "access_request": null,
+  "manual_fill_recovery_supported": false,
+  "operation_id": null,
+  "operation": null,
+  "password_managers": []
+}

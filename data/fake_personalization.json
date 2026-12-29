@@ -1,0 +1,29 @@
+{
+  "businessProfileMarketingEmailOptIn": false,
+  "connectorSearchEnabled": false,
+  "disabled_tools": [],
+  "enabled": true,
+  "fileLibraryAutoReferenceEnabled": false,
+  "hiveReferencedInInternalKnowledge": false,
+  "imageGenEnabled": false,
+  "instantAnswersEnabled": false,
+  "m3mEnabled": false,
+  "m3mOptedOut": false,
+  "memoryInSearchEnabled": false,
+  "moonshineEnabled": false,
+  "name_user_message": "",
+  "other_user_message": "",
+  "personality_traits": {
+    "emoji": "default",
+    "enthusiastic": "default",
+    "scannable": "default",
+    "warm": "default"
+  },
+  "personality_type_selection": "default",
+  "responsePresentation": "rich",
+  "role_user_message": "",
+  "sunshineEnabled": false,
+  "taskSuggestionsEnabled": false,
+  "traits_model_message": "",
+  "voiceEnabled": false
+}

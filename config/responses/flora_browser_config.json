@@ -1,0 +1,8 @@
+{
+  "approval_mode": "always_ask",
+  "disable_auto_review": false,
+  "email_otp_enabled": false,
+  "email_otp_approval_mode": "always_ask",
+  "webauthn_enabled": false,
+  "origins": []
+}

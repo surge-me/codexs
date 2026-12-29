@@ -1,0 +1,82 @@
+# Codexs 运行配置（字段与 crates/codexs-core/src/config.rs 的 CodexsConfig 一一对应，deny_unknown_fields）。
+#
+# 路径解析口径（见 config.rs / paths.rs）：相对路径一律相对「本配置文件所在目录」（即 config/）解析；
+# `~` 与 `{system_root}` 由 paths::expand 展开；[data] 下的文件名相对 data.dir 解析。
+# 因此要指向项目根下的 data/ 与 logs/，需写 `../data/...` 与 `../logs/...`；
+# config/ 内的 routes.toml、plans.toml、responses 直接写文件名。
+
+[server]
+# chatgpt.com / auth.openai.com 监听地址
+chatgpt_listen = "127.0.0.2:443"
+# ab.chatgpt.com 监听地址
+ab_listen = "127.0.0.1:443"
+# 管理 API 监听地址（仅回环）
+admin_listen = "127.0.0.1:8787"
+
+[server.tls]
+ca_cert = "../data/certs/ca.crt"
+ca_key = "../data/certs/ca.key"
+chatgpt_cert = "../data/certs/backend.crt"
+chatgpt_key = "../data/certs/backend.key"
+ab_cert = "../data/certs/server.crt"
+ab_key = "../data/certs/server.key"
+# 旧 backend.crt 的 SAN（local_backend.py:52）
+chatgpt_san = ["chatgpt.com", "*.chatgpt.com", "auth.openai.com", "api.openai.com", "*.openai.com", "chat.openai.com"]
+# 旧 server.crt 的 SAN（ab_server.py）
+ab_san = ["ab.chatgpt.com"]
+validity_days = 3650
+
+[data]
+dir = "../data"
+account = "fake_account.json"
+user_settings = "fake_user_settings.json"
+services = "fake_services.json"
+statsig_snapshot = "ab_initialize.json"
+
+[routes]
+manifest = "routes.toml"
+responses_dir = "responses"
+
+[plans]
+catalog = "plans.toml"
+
+[unmodeled]
+mode = "error"
+status = 404
+
+[log]
+file = "../logs/server.jsonl"
+level = "info"
+
+[client]
+codex_home = "~/.codex"
+hosts_file = "{system_root}/System32/drivers/etc/hosts"
+# Codex 可执行文件（实验性功能页用于提取内嵌模型目录模板）；`{program_files}` 读 ProgramFiles 环境变量，
+# 路径段内可含 `*` 通配（枚举匹配目录，取最终文件 mtime 最新者）；环境变量 CODEX_BIN 指向文件时优先。
+codex_exe = "{program_files}/WindowsApps/OpenAI.Codex_*__2p2nqsd0c76g0/app/resources/codex.exe"
+# 官方 profile 的 CODEX_HOME；留空 = 派生 `<codex_home>-official`（即 ~/.codex-official），路径解析同 codex_home。
+official_codex_home = ""
+
+[upstream]
+# 官方透传上游配置（双模式路由规格 §5.1，deny_unknown_fields；旧配置缺本段时按以下默认值加载）。
+# 用户配置代理；P1 仅支持 http://[user:pass@]host:port（HTTP CONNECT）；空 = 未配置（official 请求返回 503）。
+proxy_url = ""
+# 连接代理与 CONNECT 等待上限（毫秒）。
+connect_timeout_ms = 10000
+# 隧道内 TLS 握手超时（毫秒）。
+tls_timeout_ms = 10000
+# 发出请求到收到上游响应头超时（毫秒）。
+response_header_timeout_ms = 60000
+# 流式响应两次数据之间的空闲上限（毫秒）。
+stream_idle_timeout_ms = 300000
+# 官方透传请求体上限（字节，默认 32 MiB）；超出返回 413。
+max_request_body_bytes = 33554432
+# 用系统 CA 存储校验上游证书；不提供关闭校验的键。
+use_system_ca = true
+# 可选额外 PEM 根证书路径（相对本配置文件目录解析）；空 = 仅系统 CA。
+ca_bundle = ""
+# DoH 实验开关（P2，默认关）。
+doh_enabled = false
+doh_url = ""
+# 空 = 不代刷新（401 原样透传）；非空 = 401 单飞刷新。
+oauth_client_id = ""

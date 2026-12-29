@@ -1,0 +1,69 @@
+# 档位目录（config/plans.toml）：档位 → 限额窗口。
+# 依据：docs/specs/legacy-backend-inventory.md §3.3；旧 local_backend.py wham_usage_doc()（306–346）。
+# Pro 三档（prolite=Pro 100 / pro=Pro 200 / promax=Pro 500）只有周窗口：primary=604800s，不写 secondary；
+# 其余档位（plus/team/free/enterprise/edu/go）primary=5h（18000s）、secondary=周（604800s）。
+# 所有窗口 used_percent=0.0（旧实现固定 0）。
+
+# ---- Pro 三档：仅周窗口 ----
+
+[[plans]]
+id = "prolite"
+display_name = "Pro 100"
+family = "pro"
+primary = { limit_window_seconds = 604800, reset_after_seconds = 604800, used_percent = 0.0 }
+
+[[plans]]
+id = "pro"
+display_name = "Pro 200"
+family = "pro"
+primary = { limit_window_seconds = 604800, reset_after_seconds = 604800, used_percent = 0.0 }
+
+[[plans]]
+id = "promax"
+display_name = "Pro 500"
+family = "pro"
+primary = { limit_window_seconds = 604800, reset_after_seconds = 604800, used_percent = 0.0 }
+
+# ---- 其余档位：5 小时 + 周窗口 ----
+
+[[plans]]
+id = "plus"
+display_name = "Plus"
+family = "plus"
+primary = { limit_window_seconds = 18000, reset_after_seconds = 18000, used_percent = 0.0 }
+secondary = { limit_window_seconds = 604800, reset_after_seconds = 604800, used_percent = 0.0 }
+
+[[plans]]
+id = "team"
+display_name = "Team"
+family = "team"
+primary = { limit_window_seconds = 18000, reset_after_seconds = 18000, used_percent = 0.0 }
+secondary = { limit_window_seconds = 604800, reset_after_seconds = 604800, used_percent = 0.0 }
+
+[[plans]]
+id = "free"
+display_name = "Free"
+family = "free"
+primary = { limit_window_seconds = 18000, reset_after_seconds = 18000, used_percent = 0.0 }
+secondary = { limit_window_seconds = 604800, reset_after_seconds = 604800, used_percent = 0.0 }
+
+[[plans]]
+id = "enterprise"
+display_name = "Enterprise"
+family = "enterprise"
+primary = { limit_window_seconds = 18000, reset_after_seconds = 18000, used_percent = 0.0 }
+secondary = { limit_window_seconds = 604800, reset_after_seconds = 604800, used_percent = 0.0 }
+
+[[plans]]
+id = "edu"
+display_name = "Edu"
+family = "edu"
+primary = { limit_window_seconds = 18000, reset_after_seconds = 18000, used_percent = 0.0 }
+secondary = { limit_window_seconds = 604800, reset_after_seconds = 604800, used_percent = 0.0 }
+
+[[plans]]
+id = "go"
+display_name = "Go"
+family = "go"
+primary = { limit_window_seconds = 18000, reset_after_seconds = 18000, used_percent = 0.0 }
+secondary = { limit_window_seconds = 604800, reset_after_seconds = 604800, used_percent = 0.0 }

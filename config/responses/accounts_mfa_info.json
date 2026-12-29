@@ -1,0 +1,9 @@
+{
+  "mfa_enabled_v2": false,
+  "show_sms": false,
+  "factors": {
+    "sms": [],
+    "totp": [],
+    "passkey": []
+  }
+}

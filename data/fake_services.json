@@ -1,0 +1,82 @@
+{
+  "_readme": "自备 API 转发配置(可选)。假后端里「需要调用模型/外部服务」的端点会读这里；留空(base_url 或 api_key 为空)则走本地静态/空响应。base_url 填 OpenAI 兼容根地址(如 https://api.openai.com/v1 或 https://api.deepseek.com/v1)。skydive 块供 Skydive（电脑操控助手）用：base_url/api_key/model，Codexs 转发 /realtime/sd 时读取；voice 块供实时语音（/realtime/v1/voice/connections、/backend-api/wham/realtime/calls）用；cua 块供电脑操控实时通道（/realtime/cua）用；prediction 块供输入框预测（/backend-api/codex-app-server/prediction）用：base_url/api_key/model；dictation 块供听写流式（/backend-api/dictation/stream、/backend-api/dictation/v2/stream，WebSocket）用；images 块供图像生成/编辑（/backend-api/codex/images/generations、/backend-api/codex/images/edits）用",
+  "cua": {
+    "api_key": "",
+    "base_url": "",
+    "model": ""
+  },
+  "dictation": {
+    "api_key": "sk-doubao-speech",
+    "base_url": "http://127.0.0.1:18765/v1",
+    "model": "doubao-ime-asr"
+  },
+  "images": {
+    "api_key": "",
+    "base_url": "",
+    "model": ""
+  },
+  "llm": {
+    "api_key": "",
+    "base_url": "",
+    "model": ""
+  },
+  "magpie": {
+    "base_url": "http://127.0.0.1:3425",
+    "token": "magpie"
+  },
+  "prediction": {
+    "api_key": "magpie",
+    "base_url": "http://127.0.0.1:3425",
+    "model": "xiaoyiwork/DeepSeek_V4.1_Flash_1214"
+  },
+  "search": {
+    "api_key": "",
+    "base_url": "",
+    "model": ""
+  },
+  "skydive": {
+    "api_key": "magpie",
+    "asr": {
+      "api_key": "sk-doubao-speech",
+      "base_url": "http://127.0.0.1:18765/v1",
+      "model": "doubao-ime-asr"
+    },
+    "audio": "asr",
+    "base_url": "http://127.0.0.1:3425",
+    "frame_interval_ms": 200,
+    "guardian": {
+      "api_key": "",
+      "base_url": "",
+      "mode": "off",
+      "model": ""
+    },
+    "max_frames": 8,
+    "mode": "native",
+    "model": "xiaoyiwork/DeepSeek_V4.1_Flash_1214",
+    "planner": {
+      "brief": "",
+      "enabled": false,
+      "instructions": "",
+      "interval_seconds": 15,
+      "mode": "step",
+      "model": "",
+      "reasoning_effort": "low",
+      "review_on_report": true,
+      "service_tier": "",
+      "tools": "full"
+    },
+    "reasoning_effort": "low",
+    "speed": "balanced",
+    "vision": true
+  },
+  "transcribe": {
+    "api_key": "sk-doubao-speech",
+    "base_url": "http://127.0.0.1:18765/v1",
+    "model": "doubao-ime-asr"
+  },
+  "voice": {
+    "api_key": "",
+    "base_url": "",
+    "model": ""
+  }
+}

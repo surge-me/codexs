@@ -1,0 +1,14 @@
+{
+  "pet": {
+    "id": "pet_local",
+    "name": "Buddy",
+    "species": "pet",
+    "level": 1,
+    "xp": 0,
+    "stage": "egg",
+    "hatched_at": null,
+    "accessories": [],
+    "created_at": "2026-01-01T00:00:00.000Z",
+    "updated_at": "2026-01-01T00:00:00.000Z"
+  }
+}

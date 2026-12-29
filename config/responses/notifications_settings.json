@@ -1,0 +1,55 @@
+{
+  "settings": [
+    {
+      "category": "responses",
+      "name": "回复",
+      "description": "当你的回复生成完毕时通知你",
+      "options": [
+        {"channel": "push", "name": "推送通知", "enabled": true},
+        {"channel": "email", "name": "电子邮件", "enabled": false}
+      ]
+    },
+    {
+      "category": "library",
+      "name": "资料库",
+      "description": "资料库和已保存内容的更新",
+      "options": [
+        {"channel": "push", "name": "推送通知", "enabled": true},
+        {"channel": "email", "name": "电子邮件", "enabled": false}
+      ]
+    },
+    {
+      "category": "tasks",
+      "name": "任务",
+      "description": "定时任务和后台任务的进展",
+      "options": [
+        {"channel": "push", "name": "推送通知", "enabled": true},
+        {"channel": "email", "name": "电子邮件", "enabled": false}
+      ]
+    },
+    {
+      "category": "marketing",
+      "name": "营销邮件",
+      "description": "产品动态、优惠和更新",
+      "options": [
+        {"channel": "email", "name": "电子邮件", "enabled": false}
+      ]
+    },
+    {
+      "category": "recommendations",
+      "name": "推荐",
+      "description": "基于你的活动提供建议和提示",
+      "options": [
+        {"channel": "email", "name": "电子邮件", "enabled": false}
+      ]
+    },
+    {
+      "category": "projects",
+      "name": "项目",
+      "description": "项目中的动态更新",
+      "options": [
+        {"channel": "email", "name": "电子邮件", "enabled": false}
+      ]
+    }
+  ]
+}

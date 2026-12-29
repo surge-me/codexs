@@ -1,0 +1,3372 @@
+# Codexs 路由清单（config/routes.toml）。
+#
+# 依据：docs/specs/legacy-backend-inventory.md §2（旧 D:\Program\Codex\local-init\local_backend.py 701–1515）
+# 与 docs/architecture/contracts.md §3。字段见 crates/codexs-core/src/routes.rs 的 RouteDef。
+# 顺序即匹配优先级（先到先得）：更具体的模式在前；`/backend-api/*` 兜底不写路由，
+# 未命中一律走 [unmodeled]（config/codexs.toml：error + 404）。
+# `method = "*"` 表示任意方法；缺省是 GET，因此任意方法路由必须显式写 "*"。
+# `description` 记旧分支行号；tools/migrate_legacy.py extract-responses 据此定位 AST 分支。
+
+# ============================================================
+# 2.1 auth.openai.com（旧 local_backend.py 701–713）
+# 旧实现只有这三条校验 Host（host == 'auth.openai.com'）。
+# ============================================================
+
+[[route]]
+id = "oauth_token"
+host = "auth.openai.com"
+method = "POST"
+path = "/oauth/token"
+handler = "oauth_token"
+description = "legacy local_backend.py:1274"
+
+[[route]]
+id = "oauth_revoke"
+host = "auth.openai.com"
+method = "POST"
+path = "/oauth/revoke"
+handler = "static"
+body = "oauth_revoke.json"
+description = "legacy local_backend.py:1278"
+
+[[route]]
+id = "auth_accounts"
+host = "auth.openai.com"
+method = "*"
+path = "/api/accounts"
+handler = "auth_accounts"
+description = "legacy local_backend.py:1282"
+
+# ---- auth.openai.com 缺口补齐（2026-12-26 路由覆盖审计；旧后端未建模）----
+# 交互式浏览器登录/授权码回调未实现，显式 501 JSON 错误（unverified）；
+# 设备授权 usercode/token 按 codex.exe 字段池给最小合法响应，CLI 可继续走既有 /oauth/token。
+
+[[route]]
+id = "oauth_authorize"
+host = "auth.openai.com"
+method = "GET"
+path = "/oauth/authorize"
+handler = "auth_oauth"
+description = "客户端 remote control step-up 浏览器授权（app.asar 601@3812750）；本地不实现交互登录，显式 501 JSON 错误（unverified）"
+
+[[route]]
+id = "oauth_siwc_browser_grants"
+host = "auth.openai.com"
+method = "POST"
+path = "/oauth/siwc/browser-grants"
+handler = "auth_oauth"
+description = "客户端 Sign in with ChatGPT browser grants（app.asar 601@1526255）；本地不实现，显式 501 JSON 错误（unverified）"
+
+[[route]]
+id = "codex_device"
+host = "auth.openai.com"
+method = "*"
+path = "/codex/device"
+handler = "auth_oauth"
+description = "客户端设备登录页（codex.exe login/src/device_login.rs）；GET/POST 显式 501 JSON 错误（unverified）"
+
+[[route]]
+id = "deviceauth_usercode"
+host = "auth.openai.com"
+method = "*"
+path = "/deviceauth/usercode"
+handler = "auth_device"
+description = "codex.exe 设备授权 usercode（UserCodeResp 3 字段：device_auth_id/user_code/interval）"
+
+[[route]]
+id = "deviceauth_token"
+host = "auth.openai.com"
+method = "*"
+path = "/deviceauth/token"
+handler = "auth_device"
+description = "codex.exe 设备授权轮询（CodeSuccessResp 3 字段：authorization_code/code_challenge/code_verifier；unverified）"
+
+[[route]]
+id = "deviceauth_callback"
+host = "auth.openai.com"
+method = "*"
+path = "/deviceauth/callback"
+handler = "auth_device"
+description = "codex.exe 设备授权浏览器回调占位；返回 {success:true}（unverified）"
+
+# ============================================================
+# 2.2 账户、身份与设置（旧 local_backend.py 715–877）
+# ============================================================
+
+[[route]]
+id = "codex_models_proxy"
+method = "*"
+path = "/backend-api/codex/models"
+handler = "codex_models"
+description = "反代 Magpie 模型列表：按 slug 去重并标 hide（TASK-253，断开 Magpie 每小时自合并重复）"
+
+[[route]]
+id = "accounts_check_v4"
+method = "*"
+path = "/backend-api/accounts/check/v4-2023-04-27"
+handler = "accounts_check_v4"
+description = "legacy local_backend.py:1292"
+
+[[route]]
+id = "accounts_check_v5"
+method = "*"
+path = "/backend-api/accounts/check/v5"
+handler = "accounts_check_v4"
+description = "legacy local_backend.py:1292"
+
+[[route]]
+id = "accounts_optimized_check"
+method = "*"
+path = "/backend-api/accounts/optimized/check"
+handler = "accounts_optimized_check"
+description = "legacy local_backend.py:1296"
+
+[[route]]
+id = "accounts_check_wham"
+method = "*"
+path = "/backend-api/wham/accounts/check"
+handler = "accounts_check_wham"
+description = "legacy local_backend.py:1300"
+
+[[route]]
+id = "accounts_check_codex"
+method = "*"
+path = "/backend-api/api/codex/accounts/check"
+handler = "accounts_check_wham"
+description = "legacy local_backend.py:1300"
+
+[[route]]
+id = "accounts_workspace_settings"
+method = "*"
+path = "/backend-api/accounts/{id}/settings"
+handler = "accounts_workspace_settings"
+description = "legacy local_backend.py:1304"
+
+[[route]]
+id = "ps_plugins_installed"
+method = "*"
+path = "/backend-api/ps/plugins/installed"
+handler = "ps_plugins_installed"
+description = "legacy local_backend.py:1308"
+
+[[route]]
+id = "wham_statsig_bootstrap"
+method = "POST"
+path = "/backend-api/wham/statsig/bootstrap"
+handler = "statsig_bootstrap"
+description = "legacy local_backend.py:1314"
+
+[[route]]
+id = "wham_statsig_bootstrap_get"
+method = "GET"
+path = "/backend-api/wham/statsig/bootstrap"
+handler = "statsig_bootstrap"
+description = "TASK-236：GET 与 POST 同体（handler 不读请求体）"
+
+[[route]]
+id = "wham_settings_user"
+method = "*"
+path = "/backend-api/wham/settings/user"
+handler = "wham_settings_user"
+description = "legacy local_backend.py:1318"
+
+[[route]]
+id = "wham_user_rules"
+method = "*"
+path = "/backend-api/wham/user-rules"
+handler = "wham_user_rules"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "settings_user"
+method = "*"
+path = "/backend-api/settings/user"
+handler = "settings_user"
+description = "legacy local_backend.py:1326"
+
+[[route]]
+id = "settings_account_user_setting"
+method = "*"
+path = "/backend-api/settings/account_user_setting"
+handler = "settings_account_user_setting"
+description = "legacy local_backend.py:1340"
+
+[[route]]
+id = "settings_daybreak_safety_training"
+method = "*"
+path = "/backend-api/settings/daybreak_safety_training"
+handler = "daybreak_safety_training"
+description = "legacy local_backend.py:1357"
+
+[[route]]
+id = "user_granular_consent"
+method = "*"
+path = "/backend-api/user_granular_consent"
+handler = "user_granular_consent"
+description = "legacy local_backend.py:1369"
+
+[[route]]
+id = "accounts_data_export"
+method = "POST"
+path = "/backend-api/accounts/data_export"
+handler = "static"
+body = "accounts_data_export.json"
+description = "legacy local_backend.py:1387"
+
+[[route]]
+id = "accounts_verified_access"
+method = "*"
+path = "/backend-api/accounts/verified_access"
+handler = "static"
+body = "accounts_verified_access.json"
+description = "legacy local_backend.py:1391"
+
+[[route]]
+id = "settings_is_adult"
+method = "*"
+path = "/backend-api/settings/is_adult"
+handler = "static"
+body = "settings_is_adult.json"
+description = "legacy local_backend.py:1395"
+
+[[route]]
+id = "conversations_root"
+method = "*"
+path = "/backend-api/conversations"
+handler = "conversations_root"
+description = "legacy local_backend.py:1399"
+
+[[route]]
+id = "gizmos_snorlax_sidebar"
+method = "*"
+path = "/backend-api/gizmos/snorlax/sidebar"
+handler = "static"
+body = "gizmos_snorlax_sidebar.json"
+description = "legacy local_backend.py:1419"
+
+[[route]]
+id = "shared_conversations"
+method = "*"
+path = "/backend-api/shared_conversations"
+handler = "static"
+body = "shared_conversations.json"
+description = "legacy local_backend.py:1424"
+
+[[route]]
+id = "shared_textdocs"
+method = "*"
+path = "/backend-api/shared_textdocs"
+handler = "static"
+body = "shared_textdocs.json"
+description = "legacy local_backend.py:1428"
+
+[[route]]
+id = "share_posts_mine"
+method = "*"
+path = "/backend-api/share/posts/mine"
+handler = "static"
+body = "share_posts_mine.json"
+description = "legacy local_backend.py:1432"
+
+[[route]]
+id = "share_all"
+method = "*"
+path = "/backend-api/share/all"
+handler = "static"
+body = "share_all.json"
+description = "legacy local_backend.py:1436"
+
+[[route]]
+id = "share_wildcard"
+method = "*"
+path = "/backend-api/share/*"
+handler = "static"
+body = "share_wildcard.json"
+description = "legacy local_backend.py:1436"
+
+[[route]]
+id = "textdoc_shared_wildcard"
+method = "*"
+path = "/backend-api/textdoc/shared/*"
+handler = "static"
+body = "textdoc_shared_wildcard.json"
+description = "legacy local_backend.py:1436"
+
+[[route]]
+id = "pets"
+method = "*"
+path = "/backend-api/pets"
+handler = "static"
+body = "pets.json"
+description = "legacy local_backend.py:1441"
+
+[[route]]
+id = "wham_user_preferences"
+method = "*"
+path = "/backend-api/wham/settings/configs/user-preferences"
+handler = "wham_user_preferences_configs"
+description = "legacy local_backend.py:1445"
+
+[[route]]
+id = "wham_profiles_me"
+method = "*"
+path = "/backend-api/wham/profiles/me"
+handler = "wham_profiles_me"
+description = "legacy local_backend.py:1449"
+
+[[route]]
+id = "me"
+method = "*"
+path = "/backend-api/me"
+handler = "me"
+description = "legacy local_backend.py:1453"
+
+# ============================================================
+# 2.3 资料、wham 核心与结构敏感端点（旧 local_backend.py 878–1067）
+# ============================================================
+
+[[route]]
+id = "profiles_me"
+method = "*"
+path = "/backend-api/profiles/me"
+handler = "profiles_me"
+description = "legacy local_backend.py:1457"
+
+[[route]]
+id = "profiles_me_page"
+method = "*"
+path = "/backend-api/profiles/me/page"
+handler = "profiles_me"
+description = "legacy local_backend.py:1457"
+
+[[route]]
+id = "wham_analytics_wildcard"
+method = "*"
+path = "/backend-api/wham/analytics/*"
+handler = "static"
+body = "wham_analytics_wildcard.json"
+description = "legacy local_backend.py:1493"
+
+[[route]]
+id = "connectors_directory_list"
+method = "*"
+path = "/backend-api/connectors/directory/list"
+handler = "static"
+body = "connectors_directory_list.json"
+description = "legacy local_backend.py:1498"
+
+[[route]]
+id = "connectors_directory_list_workspace"
+method = "*"
+path = "/backend-api/connectors/directory/list_workspace"
+handler = "static"
+body = "connectors_directory_list_workspace.json"
+description = "legacy local_backend.py:1498"
+
+[[route]]
+id = "ps_mcp"
+method = "POST"
+path = "/backend-api/ps/mcp"
+handler = "mcp_jsonrpc"
+description = "legacy local_backend.py:1502"
+
+[[route]]
+id = "wham_apps"
+method = "POST"
+path = "/backend-api/wham/apps"
+handler = "mcp_jsonrpc"
+description = "legacy local_backend.py:1502"
+
+[[route]]
+id = "codex_analytics_events"
+method = "*"
+path = "/backend-api/codex/analytics-events*"
+handler = "no_content"
+description = "legacy local_backend.py:1512"
+
+[[route]]
+id = "wham_remote_control"
+method = "*"
+path = "/backend-api/wham/remote/control*"
+handler = "wham_remote_control"
+description = "legacy local_backend.py:1518"
+
+[[route]]
+id = "wham_onboarding_context"
+method = "*"
+path = "/backend-api/wham/onboarding/context"
+handler = "static"
+body = "wham_onboarding_context.json"
+description = "legacy local_backend.py:1522"
+
+[[route]]
+id = "wham_usage"
+method = "*"
+path = "/backend-api/wham/usage"
+handler = "wham_usage"
+description = "legacy local_backend.py:1527"
+
+[[route]]
+id = "wham_codex_models"
+method = "*"
+path = "/backend-api/codex/wham/models"
+handler = "wham_models"
+description = "legacy local_backend.py:1531"
+
+[[route]]
+id = "personality_types"
+method = "*"
+path = "/backend-api/personality_types"
+handler = "static"
+body = "personality_types.json"
+description = "legacy local_backend.py:1536"
+
+[[route]]
+id = "personality_trait_types"
+method = "*"
+path = "/backend-api/personality_trait_types"
+handler = "static"
+body = "personality_trait_types.json"
+description = "legacy local_backend.py:1540"
+
+[[route]]
+id = "plugins_featured"
+method = "*"
+path = "/backend-api/plugins/featured"
+handler = "static"
+body = "plugins_featured.json"
+description = "legacy local_backend.py:1544"
+
+[[route]]
+id = "pins"
+method = "*"
+path = "/backend-api/pins"
+handler = "pins"
+description = "legacy local_backend.py:1548"
+
+[[route]]
+id = "automations"
+method = "*"
+path = "/backend-api/automations"
+handler = "automations"
+description = "legacy local_backend.py:1552"
+
+[[route]]
+id = "notifications_settings"
+method = "*"
+path = "/backend-api/notifications/settings"
+handler = "notifications_settings"
+description = "legacy local_backend.py:1556"
+
+[[route]]
+id = "trusted_contact_enabled"
+method = "*"
+path = "/backend-api/trusted_contact/enabled"
+handler = "static"
+body = "trusted_contact_enabled.json"
+description = "legacy local_backend.py:1563"
+
+[[route]]
+id = "trusted_contact"
+method = "*"
+path = "/backend-api/trusted_contact"
+handler = "trusted_contact"
+description = "legacy local_backend.py:1568"
+
+[[route]]
+id = "trusted_contact_item"
+method = "*"
+path = "/backend-api/trusted_contact/{id}"
+handler = "trusted_contact"
+description = "legacy local_backend.py:1575"
+
+# ============================================================
+# 2.12b 记忆（TASK-199）：about_you 具体路径排在 /memories/{memory_id} 之前
+# ============================================================
+
+[[route]]
+id = "memories"
+method = "*"
+path = "/backend-api/memories"
+handler = "static"
+body = "memories.json"
+description = "legacy local_backend.py:1585"
+
+[[route]]
+id = "memories_about_you_summary"
+method = "*"
+path = "/backend-api/memories/about_you/summary"
+handler = "static"
+body = "memories_about_you_summary.json"
+description = "legacy local_backend.py:1589"
+
+[[route]]
+id = "memories_about_you_summary_checksum"
+method = "*"
+path = "/backend-api/memories/about_you/summary/checksum"
+handler = "static"
+body = "memories_about_you_summary_checksum.json"
+description = "legacy local_backend.py:1591"
+
+[[route]]
+id = "memories_about_you_summary_cache_delete"
+method = "*"
+path = "/backend-api/memories/about_you/summary/cache/delete"
+handler = "static"
+body = "memories_about_you_summary_cache_delete.json"
+description = "legacy local_backend.py:1595"
+
+[[route]]
+id = "memories_about_you_selection_correction_actions"
+method = "*"
+path = "/backend-api/memories/about_you/selection_correction_actions"
+handler = "static"
+body = "memories_about_you_selection_correction_actions.json"
+description = "legacy local_backend.py:1600"
+
+[[route]]
+id = "memories_about_you_correction"
+method = "*"
+path = "/backend-api/memories/about_you/correction"
+handler = "static"
+body = "memories_about_you_correction.json"
+description = "legacy local_backend.py:1604"
+
+[[route]]
+id = "memories_item_status"
+method = "*"
+path = "/backend-api/memories/{memory_id}/status"
+handler = "memories_item"
+description = "legacy local_backend.py:1618"
+
+[[route]]
+id = "memories_item"
+method = "*"
+path = "/backend-api/memories/{memory_id}"
+handler = "memories_item"
+description = "legacy local_backend.py:1608"
+
+[[route]]
+id = "wham_rate_limit_reset_credits"
+method = "*"
+path = "/backend-api/wham/rate-limit-reset-credits"
+handler = "static"
+body = "wham_rate_limit_reset_credits.json"
+description = "legacy local_backend.py:1667"
+
+[[route]]
+id = "wham_rate_limit_reset_credits_history"
+method = "*"
+path = "/backend-api/wham/rate-limit-reset-credits/history"
+handler = "static"
+body = "wham_rate_limit_reset_credits_history.json"
+description = "legacy local_backend.py:1671"
+
+[[route]]
+id = "subscriptions"
+method = "*"
+path = "/backend-api/subscriptions"
+handler = "static"
+body = "subscriptions.json"
+description = "legacy local_backend.py:1675"
+
+[[route]]
+id = "wham_work_settings"
+method = "*"
+path = "/backend-api/wham/work/settings"
+handler = "static"
+body = "wham_work_settings.json"
+description = "legacy local_backend.py:1679"
+
+[[route]]
+id = "settings_voices"
+method = "*"
+path = "/backend-api/settings/voices"
+handler = "settings_voices"
+description = "legacy local_backend.py:1683"
+
+[[route]]
+id = "transcribe"
+method = "POST"
+path = "/backend-api/transcribe"
+handler = "transcribe"
+description = "legacy local_backend.py:1695"
+
+[[route]]
+id = "system_hints"
+method = "*"
+path = "/backend-api/system_hints"
+handler = "static"
+body = "system_hints.json"
+description = "legacy local_backend.py:1699"
+
+[[route]]
+id = "beacons_v2"
+method = "*"
+path = "/backend-api/beacons_v2"
+handler = "static"
+body = "beacons_v2.json"
+description = "legacy local_backend.py:1703"
+
+[[route]]
+id = "aip_first_party_eligibility"
+method = "*"
+path = "/backend-api/aip/first-party/eligibility"
+handler = "static"
+body = "aip_first_party_eligibility.json"
+description = "legacy local_backend.py:1707"
+
+[[route]]
+id = "college_plan_availability"
+method = "*"
+path = "/backend-api/college-plan/availability"
+handler = "static"
+body = "college_plan_availability.json"
+description = "legacy local_backend.py:1711"
+
+[[route]]
+id = "user_system_messages"
+method = "*"
+path = "/backend-api/user_system_messages"
+handler = "user_system_messages"
+description = "legacy local_backend.py:1715"
+
+[[route]]
+id = "referrals_invite_eligibility"
+method = "*"
+path = "/backend-api/referrals/invite/eligibility"
+handler = "static"
+body = "referrals_invite_eligibility.json"
+description = "legacy local_backend.py:1722"
+
+[[route]]
+id = "gift_credits_senders_eligibility"
+method = "*"
+path = "/backend-api/gift-credits/senders/eligibility"
+handler = "static"
+body = "gift_credits_senders_eligibility.json"
+description = "legacy local_backend.py:1726"
+
+[[route]]
+id = "amphora_notifications"
+method = "*"
+path = "/backend-api/amphora/notifications"
+handler = "static"
+body = "amphora_notifications.json"
+description = "legacy local_backend.py:1730"
+
+[[route]]
+id = "ps_plugins_home"
+method = "*"
+path = "/backend-api/ps/plugins/home"
+handler = "static"
+body = "ps_plugins_home.json"
+description = "legacy local_backend.py:1734"
+
+[[route]]
+id = "checkout_pricing_config"
+method = "*"
+path = "/backend-api/checkout_pricing_config/configs/{cc}"
+handler = "pricing_config"
+description = "legacy local_backend.py:1738"
+
+[[route]]
+id = "conversation_init"
+method = "*"
+path = "/backend-api/conversation/init"
+handler = "static"
+body = "conversation_init.json"
+description = "legacy local_backend.py:1743"
+
+[[route]]
+id = "ps_plugins_suggested"
+method = "*"
+path = "/backend-api/ps/plugins/suggested*"
+handler = "static"
+body = "ps_plugins_suggested.json"
+description = "legacy local_backend.py:1747"
+
+[[route]]
+id = "ps_plugins_list"
+method = "*"
+path = "/backend-api/ps/plugins/list"
+handler = "static"
+body = "ps_plugins_list.json"
+description = "legacy local_backend.py:1751"
+
+[[route]]
+id = "models_catalog"
+method = "*"
+path = "/backend-api/models"
+handler = "models_catalog"
+description = "legacy local_backend.py:1756"
+
+[[route]]
+id = "models_catalog_trailing"
+method = "*"
+path = "/backend-api/models/"
+handler = "models_catalog"
+description = "TASK-236：尾斜杠变体，对齐 tpp/models/"
+
+[[route]]
+id = "models_catalog_tpp"
+method = "*"
+path = "/backend-api/tpp/models"
+handler = "models_catalog"
+description = "legacy local_backend.py:1756"
+
+[[route]]
+id = "models_catalog_tpp_trailing"
+method = "*"
+path = "/backend-api/tpp/models/"
+handler = "models_catalog"
+description = "legacy local_backend.py:1756"
+
+# ============================================================
+# 2.4 账户安全、amphora、配置、插件与凭据（旧 local_backend.py 1070–1267）
+# ============================================================
+
+[[route]]
+id = "accounts_restrictions"
+method = "*"
+path = "/backend-api/accounts/restrictions"
+handler = "static"
+body = "accounts_restrictions.json"
+description = "legacy local_backend.py:1763"
+
+[[route]]
+id = "accounts_policy_status"
+method = "*"
+path = "/backend-api/accounts/policy_status"
+handler = "static"
+body = "accounts_policy_status.json"
+description = "legacy local_backend.py:1767"
+
+[[route]]
+id = "accounts_policy_status_appeal_link"
+method = "*"
+path = "/backend-api/accounts/policy_status/{id}/appeal_link"
+handler = "static"
+body = "accounts_policy_status_appeal_link.json"
+description = "legacy local_backend.py:1772"
+
+[[route]]
+id = "accounts_change_email_eligibility"
+method = "*"
+path = "/backend-api/accounts/change_email/eligibility"
+handler = "static"
+body = "accounts_change_email_eligibility.json"
+description = "legacy local_backend.py:1776"
+
+[[route]]
+id = "accounts_change_email_begin"
+method = "POST"
+path = "/backend-api/accounts/change_email/begin"
+handler = "accounts_email_action"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_change_email_verify"
+method = "POST"
+path = "/backend-api/accounts/change_email/verify"
+handler = "accounts_email_action"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_add_email_begin"
+method = "POST"
+path = "/backend-api/accounts/add_email/begin"
+handler = "accounts_email_action"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_add_email_verify"
+method = "POST"
+path = "/backend-api/accounts/add_email/verify"
+handler = "accounts_email_action"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_add_password_eligibility"
+method = "*"
+path = "/backend-api/accounts/add_password/eligibility"
+handler = "static"
+body = "accounts_add_password_eligibility.json"
+description = "legacy local_backend.py:1776"
+
+[[route]]
+id = "accounts_change_password_eligibility"
+method = "*"
+path = "/backend-api/accounts/change_password/eligibility"
+handler = "static"
+body = "accounts_change_password_eligibility.json"
+description = "legacy local_backend.py:1776"
+
+[[route]]
+id = "accounts_mfa_info"
+method = "*"
+path = "/backend-api/accounts/mfa_info"
+handler = "static"
+body = "accounts_mfa_info.json"
+description = "legacy local_backend.py:1780"
+
+[[route]]
+id = "accounts_mfa_enroll"
+method = "POST"
+path = "/backend-api/accounts/mfa/enroll"
+handler = "accounts_mfa_enroll"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_sessions"
+method = "*"
+path = "/backend-api/accounts/sessions"
+handler = "static"
+body = "accounts_sessions.json"
+description = "legacy local_backend.py:1784"
+
+[[route]]
+id = "client_applications"
+method = "*"
+path = "/backend-api/client_applications"
+handler = "static"
+body = "client_applications.json"
+description = "legacy local_backend.py:1784"
+
+[[route]]
+id = "accounts_security_recommendations"
+method = "*"
+path = "/backend-api/accounts/security/recommendations"
+handler = "static"
+body = "accounts_security_recommendations.json"
+description = "legacy local_backend.py:1788"
+
+[[route]]
+id = "accounts_workspace_banner"
+method = "*"
+path = "/backend-api/accounts/{id}/workspace_banner"
+handler = "static"
+body = "accounts_workspace_banner.json"
+description = "legacy local_backend.py:1792"
+
+[[route]]
+id = "amphora"
+method = "*"
+path = "/backend-api/amphora"
+handler = "static"
+body = "amphora.json"
+description = "legacy local_backend.py:1797"
+
+[[route]]
+id = "amphora_settings_layout"
+method = "*"
+path = "/backend-api/amphora/settings_layout"
+handler = "static"
+body = "amphora_settings_layout.json"
+description = "legacy local_backend.py:1801"
+
+[[route]]
+id = "amphora_u18_graduation_notices"
+method = "*"
+path = "/backend-api/amphora/u18_graduation_unlink_setting_notices"
+handler = "static"
+body = "amphora_u18_graduation_notices.json"
+description = "legacy local_backend.py:1805"
+
+[[route]]
+id = "amphora_member_settings"
+method = "*"
+path = "/backend-api/amphora/{fam}/members/{member}/settings"
+handler = "static"
+body = "amphora_member_settings.json"
+description = "legacy local_backend.py:1809"
+
+[[route]]
+id = "amphora_members"
+method = "*"
+path = "/backend-api/amphora/{fam}/members"
+handler = "static"
+body = "amphora_members.json"
+description = "legacy local_backend.py:1813"
+
+[[route]]
+id = "wham_models"
+method = "*"
+path = "/backend-api/wham/models"
+handler = "wham_models"
+description = "legacy local_backend.py:1818；2026-12-26 改接动态 handler（webview 222424@6887 等要求 models[].slug/visibility/priority/supported_reasoning_levels，与 /codex/wham/models 同形）"
+
+[[route]]
+id = "finserv_email_settings"
+method = "*"
+path = "/backend-api/finserv-email/settings"
+handler = "static"
+body = "finserv_email_settings.json"
+description = "legacy local_backend.py:1822"
+
+[[route]]
+id = "pages_creation_capabilities"
+method = "*"
+path = "/backend-api/pages/creation-capabilities"
+handler = "static"
+body = "pages_creation_capabilities.json"
+description = "legacy local_backend.py:1826"
+
+[[route]]
+id = "wham_predictions_config"
+method = "*"
+path = "/backend-api/wham/predictions/config"
+handler = "static"
+body = "wham_predictions_config.json"
+description = "legacy local_backend.py:1830"
+
+[[route]]
+id = "wham_config_bundle"
+method = "*"
+path = "/backend-api/wham/config/bundle"
+handler = "static"
+body = "wham_config_bundle.json"
+description = "legacy local_backend.py:1834"
+
+[[route]]
+id = "wham_config_agent_bundle"
+method = "*"
+path = "/backend-api/wham/config/agent-bundle"
+handler = "static"
+body = "wham_config_agent_bundle.json"
+description = "legacy local_backend.py:1838"
+
+[[route]]
+id = "wham_browser_settings"
+method = "*"
+path = "/backend-api/wham/browser/settings"
+handler = "wham_browser_settings"
+description = "legacy local_backend.py:1843"
+
+[[route]]
+id = "flora_browser_config"
+method = "*"
+path = "/backend-api/flora/browser/config"
+handler = "static"
+body = "flora_browser_config.json"
+description = "legacy local_backend.py:1851"
+
+[[route]]
+id = "flora_browser_cookies"
+method = "*"
+path = "/backend-api/flora/browser/cookies"
+handler = "static"
+body = "flora_browser_cookies.json"
+description = "legacy local_backend.py:1856"
+
+[[route]]
+id = "flora_browser_passkeys"
+method = "*"
+path = "/backend-api/flora/browser/passkeys"
+handler = "static"
+body = "flora_browser_passkeys.json"
+description = "legacy local_backend.py:1860"
+
+[[route]]
+id = "flora_browser_credential_availability"
+method = "*"
+path = "/backend-api/flora/browser/credential-availability"
+handler = "static"
+body = "flora_browser_credential_availability.json"
+description = "legacy local_backend.py:1864"
+
+[[route]]
+id = "flora_browser_credential_candidates"
+method = "*"
+path = "/backend-api/flora/browser/credential-candidates"
+handler = "static"
+body = "flora_browser_credential_candidates.json"
+description = "legacy local_backend.py:1864"
+
+[[route]]
+id = "flora_browser_auth_prepare"
+method = "*"
+path = "/backend-api/flora/browser/auth/prepare"
+handler = "static"
+body = "flora_browser_auth_prepare.json"
+description = "legacy local_backend.py:1870"
+
+[[route]]
+id = "flora_browser_credential_reconcile"
+method = "*"
+path = "/backend-api/flora/browser/credential-operations/{opid}/reconcile"
+handler = "credential_reconcile"
+description = "legacy local_backend.py:1875"
+
+[[route]]
+id = "wham_code_review_settings"
+method = "*"
+path = "/backend-api/wham/settings/code_review"
+handler = "static"
+body = "wham_code_review_settings.json"
+description = "legacy local_backend.py:1881"
+
+[[route]]
+id = "wham_code_review_search"
+method = "*"
+path = "/backend-api/wham/settings/code_review_search"
+handler = "static"
+body = "wham_code_review_search.json"
+description = "legacy local_backend.py:1885"
+
+[[route]]
+id = "wham_code_review_repo"
+method = "*"
+path = "/backend-api/wham/settings/code_review/{repo_id}"
+handler = "code_review_repo"
+description = "legacy local_backend.py:1889"
+
+[[route]]
+id = "saved_credentials"
+method = "*"
+path = "/backend-api/saved-credentials"
+handler = "static"
+body = "saved_credentials.json"
+description = "legacy local_backend.py:1897"
+
+[[route]]
+id = "saved_credentials_item"
+method = "*"
+path = "/backend-api/saved-credentials/*"
+handler = "saved_credentials_item"
+description = "legacy local_backend.py:1901"
+
+[[route]]
+id = "password_manager_1password"
+method = "*"
+path = "/backend-api/password-managers/1password"
+handler = "password_manager_1password"
+description = "legacy local_backend.py:1905"
+
+[[route]]
+id = "ps_plugins_workspace_created"
+method = "*"
+path = "/backend-api/ps/plugins/workspace/created"
+handler = "static"
+body = "ps_plugins_workspace_created.json"
+description = "legacy local_backend.py:1910"
+
+[[route]]
+id = "ps_plugins_batch"
+method = "POST"
+path = "/backend-api/ps/plugins/batch"
+handler = "static"
+body = "ps_plugins_batch.json"
+description = "legacy local_backend.py:1914"
+
+[[route]]
+id = "ps_plugin_categories_plugins"
+method = "*"
+path = "/backend-api/ps/plugin-categories/{category}/plugins"
+handler = "static"
+body = "ps_plugin_categories_plugins.json"
+description = "legacy local_backend.py:1918"
+
+[[route]]
+id = "ps_plugins_canonical_app"
+method = "*"
+path = "/backend-api/ps/plugins/canonical-app/{app_id}"
+handler = "plugin_canonical_app"
+description = "legacy local_backend.py:1922"
+
+[[route]]
+id = "ps_plugins_shares"
+method = "*"
+path = "/backend-api/ps/plugins/{plugin_id}/shares"
+handler = "static"
+body = "ps_plugins_shares.json"
+description = "legacy local_backend.py:1932"
+
+[[route]]
+id = "ps_plugins_skills"
+method = "*"
+path = "/backend-api/ps/plugins/{plugin_id}/skills/{skill_name}"
+handler = "ps_skill"
+description = "legacy local_backend.py:1936"
+
+[[route]]
+id = "ps_plugins_skill_enable"
+method = "POST"
+path = "/backend-api/ps/plugins/{plugin_id}/skills/{skill_name}/enable"
+handler = "ps_skill"
+description = "legacy local_backend.py:1936"
+
+[[route]]
+id = "ps_plugins_skill_disable"
+method = "POST"
+path = "/backend-api/ps/plugins/{plugin_id}/skills/{skill_name}/disable"
+handler = "ps_skill"
+description = "legacy local_backend.py:1936"
+
+# ============================================================
+# 2.12c 插件搜索 / 工作区 / 应用批量 / 连接器 auth（TASK-199）
+# 具体路径排在 /ps/plugins/{plugin_id} 之前
+# ============================================================
+
+[[route]]
+id = "ps_plugins_search"
+method = "*"
+path = "/backend-api/ps/plugins/search"
+handler = "static"
+body = "ps_plugins_search.json"
+description = "legacy local_backend.py:1623"
+
+[[route]]
+id = "ps_plugins_workspace_shared"
+method = "*"
+path = "/backend-api/ps/plugins/workspace/shared"
+handler = "static"
+body = "ps_plugins_workspace_shared.json"
+description = "legacy local_backend.py:1628"
+
+[[route]]
+id = "ps_plugins_workspace_template_instances"
+method = "*"
+path = "/backend-api/ps/plugins/workspace/template-instances"
+handler = "static"
+body = "ps_plugins_workspace_template_instances.json"
+description = "legacy local_backend.py:1632"
+
+[[route]]
+id = "ps_apps_batch"
+method = "*"
+path = "/backend-api/ps/apps/batch"
+handler = "static"
+body = "ps_apps_batch.json"
+description = "legacy local_backend.py:1636"
+
+[[route]]
+id = "ps_v2_connector_auth_methods"
+method = "*"
+path = "/backend-api/ps/v2/connectors/{connector_id}/auth_methods"
+handler = "ps_v2_connector_auth_methods"
+description = "legacy local_backend.py:1640"
+
+[[route]]
+id = "ps_plugins_enable"
+method = "POST"
+path = "/backend-api/ps/plugins/{plugin_id}/enable"
+handler = "ps_plugins_enable"
+description = "legacy local_backend.py:1940"
+
+[[route]]
+id = "ps_plugins_install"
+method = "POST"
+path = "/backend-api/ps/plugins/{plugin_id}/install"
+handler = "ps_plugins_install"
+description = "legacy local_backend.py:1940"
+
+[[route]]
+id = "ps_plugins_uninstall"
+method = "POST"
+path = "/backend-api/ps/plugins/{plugin_id}/uninstall"
+handler = "ps_plugins_uninstall"
+description = "legacy local_backend.py:1940"
+
+[[route]]
+id = "ps_plugins_disable"
+method = "POST"
+path = "/backend-api/ps/plugins/{plugin_id}/disable"
+handler = "ps_plugins_write_noop"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "ps_plugins_ensure"
+method = "POST"
+path = "/backend-api/ps/plugins/{plugin_id}/ensure"
+handler = "ps_plugins_write_noop"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "ps_plugins_archive"
+method = "POST"
+path = "/backend-api/ps/plugins/{plugin_id}/archive"
+handler = "ps_plugins_write_noop"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "ps_plugins_archive_get"
+method = "GET"
+path = "/backend-api/ps/plugins/{plugin_id}/archive"
+handler = "ps_plugins_write_noop"
+description = "legacy local_backend.py:2266"
+
+# ============================================================
+# 2.13a 内置插件 detail（TASK-207 P1-46）：7 个内置插件的具体路径排在通配 ps_plugins_detail 之前；
+# 旧后端 1972 对非 write_like_me 的 id 回 {plugin:{...canonical_app_id:null}} 占位。
+# ============================================================
+
+[[route]]
+id = "ps_plugin_detail_box"
+method = "*"
+path = "/backend-api/ps/plugins/plugin_asdk_app_695bfc98071c8191bac7bc479aa27de7"
+handler = "ps_plugin_detail"
+description = "legacy local_backend.py:1972"
+
+[[route]]
+id = "ps_plugin_detail_salesforce"
+method = "*"
+path = "/backend-api/ps/plugins/plugin_asdk_app_697d413990c88191a2bf4799604f8f6c"
+handler = "ps_plugin_detail"
+description = "legacy local_backend.py:1972"
+
+[[route]]
+id = "ps_plugin_detail_slack"
+method = "*"
+path = "/backend-api/ps/plugins/plugin_asdk_app_69a1d78e929881919bba0dbda1f6436d"
+handler = "ps_plugin_detail"
+description = "legacy local_backend.py:1972"
+
+[[route]]
+id = "ps_plugin_detail_notion"
+method = "*"
+path = "/backend-api/ps/plugins/plugin_asdk_app_69c18c28f1188191bf5b8445c4ab0a2e"
+handler = "ps_plugin_detail"
+description = "legacy local_backend.py:1972"
+
+[[route]]
+id = "ps_plugin_detail_gmail"
+method = "*"
+path = "/backend-api/ps/plugins/plugin_connector_1p_95d39881713c8191931482a62d6edff9"
+handler = "ps_plugin_detail"
+description = "legacy local_backend.py:1972"
+
+[[route]]
+id = "ps_plugin_detail_google_drive"
+method = "*"
+path = "/backend-api/ps/plugins/plugin_connector_1p_ab21a553bfbc81919ea8fd1858e3ffa7"
+handler = "ps_plugin_detail"
+description = "legacy local_backend.py:1972"
+
+[[route]]
+id = "ps_plugin_detail_google_calendar"
+method = "*"
+path = "/backend-api/ps/plugins/plugin_connector_1p_f8509de903288191b14a160c6c5d20b0"
+handler = "ps_plugin_detail"
+description = "legacy local_backend.py:1972"
+
+[[route]]
+id = "ps_plugins_detail"
+method = "*"
+path = "/backend-api/ps/plugins/{plugin_id}"
+handler = "plugin_detail"
+description = "legacy local_backend.py:1972"
+
+[[route]]
+id = "conversations_batch"
+method = "POST"
+path = "/backend-api/conversations/batch"
+handler = "static"
+body = "conversations_batch.json"
+description = "legacy local_backend.py:1987"
+
+[[route]]
+id = "conversations_search"
+method = "*"
+path = "/backend-api/conversations/search"
+handler = "static"
+body = "conversations_search.json"
+description = "legacy local_backend.py:1991"
+
+[[route]]
+id = "conversation_detail"
+method = "*"
+path = "/backend-api/conversation/{cid}"
+handler = "conversation_detail"
+description = "legacy local_backend.py:1995"
+
+# ============================================================
+# 2.5 计费、用量、GitHub 与宠物（旧 local_backend.py 1269–1439）
+# ============================================================
+
+[[route]]
+id = "user_information_grants"
+method = "*"
+path = "/backend-api/user_information/grants"
+handler = "static"
+body = "user_information_grants.json"
+description = "legacy local_backend.py:2001"
+
+[[route]]
+id = "images_image_tags"
+method = "*"
+path = "/backend-api/images/image-tags"
+handler = "static"
+body = "images_image_tags.json"
+description = "legacy local_backend.py:2005"
+
+[[route]]
+id = "calpico_profile_files"
+method = "*"
+path = "/backend-api/calpico/chatgpt/profile_files"
+handler = "static"
+body = "calpico_profile_files.json"
+description = "legacy local_backend.py:2009"
+
+[[route]]
+id = "payments_payment_methods"
+method = "*"
+path = "/backend-api/payments/payment_methods"
+handler = "static"
+body = "payments_payment_methods.json"
+description = "legacy local_backend.py:2014"
+
+[[route]]
+id = "payments_transaction_history"
+method = "*"
+path = "/backend-api/payments/transaction-history"
+handler = "static"
+body = "payments_transaction_history.json"
+description = "legacy local_backend.py:2019"
+
+[[route]]
+id = "payments_billing_info"
+method = "*"
+path = "/backend-api/payments/billing_info"
+handler = "billing_info"
+description = "legacy local_backend.py:2024"
+
+[[route]]
+id = "subscriptions_auto_top_up_settings"
+method = "*"
+path = "/backend-api/subscriptions/auto_top_up/settings"
+handler = "static"
+body = "subscriptions_auto_top_up_settings.json"
+description = "legacy local_backend.py:2030"
+
+[[route]]
+id = "subscriptions_auto_top_up_wildcard"
+method = "*"
+path = "/backend-api/subscriptions/auto_top_up/*"
+handler = "static"
+body = "subscriptions_auto_top_up_wildcard.json"
+description = "legacy local_backend.py:2030"
+
+[[route]]
+id = "subscriptions_credits_discount_offer"
+method = "*"
+path = "/backend-api/subscriptions/credits/discount-offer"
+handler = "static"
+body = "subscriptions_credits_discount_offer.json"
+description = "legacy local_backend.py:2035"
+
+[[route]]
+id = "subscriptions_credits_preview"
+method = "*"
+path = "/backend-api/subscriptions/credits/preview"
+handler = "static"
+body = "subscriptions_credits_preview.json"
+description = "legacy local_backend.py:2039"
+
+[[route]]
+id = "wham_usage_plan_limit_history"
+method = "*"
+path = "/backend-api/wham/usage/plan_limit_history"
+handler = "static"
+body = "wham_usage_plan_limit_history.json"
+description = "legacy local_backend.py:2043"
+
+[[route]]
+id = "wham_usage_plan_limit_balance_history"
+method = "*"
+path = "/backend-api/wham/usage/plan_limit_balance_history"
+handler = "static"
+body = "wham_usage_plan_limit_balance_history.json"
+description = "legacy local_backend.py:2048"
+
+[[route]]
+id = "wham_usage_daily_token_breakdown"
+method = "*"
+path = "/backend-api/wham/usage/daily-token-usage-breakdown"
+handler = "static"
+body = "wham_usage_daily_token_breakdown.json"
+description = "legacy local_backend.py:2052"
+
+[[route]]
+id = "wham_usage_credit_usage_events"
+method = "*"
+path = "/backend-api/wham/usage/credit-usage-events"
+handler = "static"
+body = "wham_usage_credit_usage_events.json"
+description = "legacy local_backend.py:2056"
+
+[[route]]
+id = "wham_usage_thread_query_v2"
+method = "POST"
+path = "/backend-api/wham/usage/thread_usage/query_v2"
+handler = "static"
+body = "wham_usage_thread_query_v2.json"
+description = "legacy local_backend.py:2060"
+
+[[route]]
+id = "wham_usage_thread_query"
+method = "POST"
+path = "/backend-api/wham/usage/thread_usage/query"
+handler = "static"
+body = "wham_usage_thread_query.json"
+description = "legacy local_backend.py:2064"
+
+[[route]]
+id = "wham_usage_chatpass_apps"
+method = "*"
+path = "/backend-api/wham/usage/chatpass/apps"
+handler = "static"
+body = "wham_usage_chatpass_apps.json"
+description = "legacy local_backend.py:2068"
+
+[[route]]
+id = "wham_usage_daily_workspace_credit"
+method = "*"
+path = "/backend-api/wham/usage/daily-workspace-user-credit-usage"
+handler = "daily_workspace_usage"
+description = "legacy local_backend.py:2072"
+
+[[route]]
+id = "wham_usage_daily_workspace_token_breakdown"
+method = "*"
+path = "/backend-api/wham/usage/daily-workspace-user-token-usage-breakdown"
+handler = "static"
+body = "wham_usage_daily_workspace_token_breakdown.json"
+description = "legacy local_backend.py:2078"
+
+[[route]]
+id = "wham_usage_credits_estimate"
+method = "*"
+path = "/backend-api/wham/usage/credits/estimate"
+handler = "static"
+body = "wham_usage_credits_estimate.json"
+description = "legacy local_backend.py:2082"
+
+[[route]]
+id = "wham_rate_limit_reset_credits_consume"
+method = "*"
+path = "/backend-api/wham/rate-limit-reset-credits/consume"
+handler = "static"
+body = "wham_rate_limit_reset_credits_consume.json"
+description = "legacy local_backend.py:2086"
+
+[[route]]
+id = "payments_customer_portal"
+method = "*"
+path = "/backend-api/payments/customer_portal"
+handler = "static"
+body = "payments_customer_portal.json"
+description = "legacy local_backend.py:2090"
+
+[[route]]
+id = "page_configs_billing"
+method = "*"
+path = "/backend-api/pageConfigs/billing"
+handler = "static"
+body = "page_configs_billing.json"
+description = "legacy local_backend.py:2094"
+
+[[route]]
+id = "accounts_remaining_balance"
+method = "*"
+path = "/backend-api/accounts/{id}/remaining_balance"
+handler = "static"
+body = "accounts_remaining_balance.json"
+description = "legacy local_backend.py:2098"
+
+[[route]]
+id = "accounts_workspace_admin_requests"
+method = "*"
+path = "/backend-api/accounts/{id}/workspace_admin_requests"
+handler = "static"
+body = "accounts_workspace_admin_requests.json"
+description = "legacy local_backend.py:2102"
+
+[[route]]
+id = "subscriptions_update_preview"
+method = "*"
+path = "/backend-api/subscriptions/update/preview"
+handler = "static"
+body = "subscriptions_update_preview.json"
+description = "legacy local_backend.py:2107"
+
+[[route]]
+id = "subscriptions_update"
+method = "*"
+path = "/backend-api/subscriptions/update"
+handler = "static"
+body = "subscriptions_update.json"
+description = "legacy local_backend.py:2112"
+
+[[route]]
+id = "subscriptions_update_wildcard"
+method = "*"
+path = "/backend-api/subscriptions/update/*"
+handler = "static"
+body = "subscriptions_update_wildcard.json"
+description = "legacy local_backend.py:2112"
+
+[[route]]
+id = "subscriptions_renew_preview"
+method = "GET"
+path = "/backend-api/subscriptions/renew/preview"
+handler = "subscriptions_renew_action"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "subscriptions_renew"
+method = "POST"
+path = "/backend-api/subscriptions/renew"
+handler = "subscriptions_renew_action"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "subscriptions_complete_payment_recovery"
+method = "*"
+path = "/backend-api/subscriptions/complete_payment/recovery_assignment"
+handler = "static"
+body = "subscriptions_complete_payment_recovery.json"
+description = "legacy local_backend.py:2117"
+
+[[route]]
+id = "page_configs_usage_limits"
+method = "*"
+path = "/backend-api/pageConfigs/usage_limits"
+handler = "static"
+body = "page_configs_usage_limits.json"
+description = "legacy local_backend.py:2121"
+
+[[route]]
+id = "students_refresh_enrollment_status"
+method = "*"
+path = "/backend-api/students/refresh_enrollment_status"
+handler = "static"
+body = "students_refresh_enrollment_status.json"
+description = "legacy local_backend.py:2125"
+
+[[route]]
+id = "payments_stripe_client_bootstrap"
+method = "GET"
+path = "/backend-api/payments/stripe_client_bootstrap"
+handler = "payments_stripe_client_bootstrap"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "payments_payment_method_default"
+method = "POST"
+path = "/backend-api/payments/payment_method/default"
+handler = "payments_payment_method_action"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "payments_payment_method_backup"
+method = "POST"
+path = "/backend-api/payments/payment_method/backup"
+handler = "payments_payment_method_action"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "payments_payment_method_finalize"
+method = "POST"
+path = "/backend-api/payments/payment_method/{payment_method_id}/finalize"
+handler = "payments_payment_method_action"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "payments_payment_method"
+method = "*"
+path = "/backend-api/payments/payment_method"
+handler = "payments_wallet"
+description = "legacy local_backend.py:2129"
+
+[[route]]
+id = "accounts_send_add_credits_nudge_email"
+method = "*"
+path = "/backend-api/accounts/send_add_credits_nudge_email"
+handler = "static"
+body = "accounts_send_add_credits_nudge_email.json"
+description = "legacy local_backend.py:2133"
+
+[[route]]
+id = "accounts_spend_controls_monthly_usage"
+method = "*"
+path = "/backend-api/accounts/{id}/spend-controls/current-user/monthly-usage"
+handler = "static"
+body = "accounts_spend_controls_monthly_usage.json"
+description = "legacy local_backend.py:2137"
+
+[[route]]
+id = "wham_usage_chatpass_limits"
+method = "*"
+path = "/backend-api/wham/usage/chatpass/limits"
+handler = "static"
+body = "wham_usage_chatpass_limits.json"
+description = "legacy local_backend.py:2141"
+
+[[route]]
+id = "wham_github_connections"
+method = "*"
+path = "/backend-api/wham/github/connections"
+handler = "static"
+body = "wham_github_connections.json"
+description = "legacy local_backend.py:2145"
+
+[[route]]
+id = "wham_github_operations_initial_detail"
+method = "*"
+path = "/backend-api/wham/github/operations/initial-detail"
+handler = "static"
+body = "wham_github_operations_initial_detail.json"
+description = "legacy local_backend.py:2151"
+
+[[route]]
+id = "wham_github_operations_account"
+method = "*"
+path = "/backend-api/wham/github/operations/account"
+handler = "static"
+body = "wham_github_operations_account.json"
+description = "legacy local_backend.py:2156"
+
+[[route]]
+id = "wham_github_operations_read_media"
+method = "*"
+path = "/backend-api/wham/github/operations/read-media"
+handler = "static"
+body = "wham_github_operations_read_media.json"
+description = "legacy local_backend.py:2161"
+
+[[route]]
+id = "pets_share_adopt"
+method = "*"
+path = "/backend-api/pets/share/{share_id}/adopt"
+handler = "static"
+body = "pets_share_adopt.json"
+description = "legacy local_backend.py:2165"
+
+# ============================================================
+# 2.6 聊天发送链路、auth 与 /ces（旧 local_backend.py 1443–1515）
+# /backend-api/* 兜底（旧 1509）不写路由：未命中走 [unmodeled] error + 404。
+# ============================================================
+
+[[route]]
+id = "sentinel_chat_requirements_prepare"
+method = "*"
+path = "/backend-api/sentinel/chat-requirements/prepare"
+handler = "static"
+body = "sentinel_chat_requirements_prepare.json"
+description = "legacy local_backend.py:2175"
+
+[[route]]
+id = "sentinel_chat_requirements_finalize"
+method = "*"
+path = "/backend-api/sentinel/chat-requirements/finalize"
+handler = "static"
+body = "sentinel_chat_requirements_finalize.json"
+description = "legacy local_backend.py:2182"
+
+[[route]]
+id = "sentinel_heartbeat"
+method = "*"
+path = "/backend-api/sentinel/heartbeat"
+handler = "static"
+body = "sentinel_heartbeat.json"
+description = "legacy local_backend.py:2187"
+
+[[route]]
+id = "f_conversation_prepare"
+method = "*"
+path = "/backend-api/f/conversation/prepare"
+handler = "static"
+body = "f_conversation_prepare.json"
+description = "legacy local_backend.py:2191"
+
+[[route]]
+id = "composer_items_get"
+method = "GET"
+path = "/backend-api/composer/items"
+handler = "static"
+body = "composer_items_get.json"
+description = "legacy local_backend.py:2197"
+
+[[route]]
+id = "composer_items_other"
+method = "*"
+path = "/backend-api/composer/items"
+handler = "static"
+body = "composer_items_other.json"
+description = "legacy local_backend.py:2202"
+
+[[route]]
+id = "settings_user_last_used_model_config"
+method = "*"
+path = "/backend-api/settings/user_last_used_model_config"
+handler = "static"
+body = "settings_user_last_used_model_config.json"
+description = "legacy local_backend.py:2207"
+
+# ============================================================
+# 2.12d 设置面小端点（TASK-199）
+# ============================================================
+
+[[route]]
+id = "settings_user_tpp_last_used_model_config"
+method = "*"
+path = "/backend-api/settings/user_tpp_last_used_model_config"
+handler = "static"
+body = "settings_user_tpp_last_used_model_config.json"
+description = "legacy local_backend.py:2212"
+
+[[route]]
+id = "settings_clear_is_adult_caches"
+method = "*"
+path = "/backend-api/settings/clear_is_adult_caches"
+handler = "static"
+body = "settings_clear_is_adult_caches.json"
+description = "legacy local_backend.py:2217"
+
+[[route]]
+id = "settings_age_verification_enabled"
+method = "*"
+path = "/backend-api/settings/age_verification_enabled"
+handler = "static"
+body = "settings_age_verification_enabled.json"
+description = "legacy local_backend.py:2222"
+
+[[route]]
+id = "settings_announcement_viewed"
+method = "*"
+path = "/backend-api/settings/announcement_viewed"
+handler = "static"
+body = "settings_announcement_viewed.json"
+description = "legacy local_backend.py:2227"
+
+[[route]]
+id = "settings_clear_account_user_memory"
+method = "*"
+path = "/backend-api/settings/clear_account_user_memory"
+handler = "static"
+body = "settings_clear_account_user_memory.json"
+description = "legacy local_backend.py:2232"
+
+[[route]]
+id = "user_segments"
+method = "*"
+path = "/backend-api/user_segments"
+handler = "static"
+body = "user_segments.json"
+description = "legacy local_backend.py:2237"
+
+[[route]]
+id = "personality_settings_impression"
+method = "*"
+path = "/backend-api/personality_settings_impression"
+handler = "static"
+body = "personality_settings_impression.json"
+description = "legacy local_backend.py:2242"
+
+[[route]]
+id = "conversations_by_work_thread"
+method = "*"
+path = "/backend-api/conversations/by-work-thread"
+handler = "static"
+body = "conversations_by_work_thread.json"
+description = "legacy local_backend.py:2246"
+
+[[route]]
+id = "aura_identity"
+method = "*"
+path = "/backend-api/aura/identity"
+handler = "aura_identity"
+description = "legacy local_backend.py:2250"
+
+[[route]]
+id = "aura_site_status"
+method = "GET"
+path = "/backend-api/aura/site_status"
+handler = "aura_site_status"
+description = "legacy local_backend.py:1690"
+
+[[route]]
+id = "api_auth_session"
+method = "*"
+path = "/api/auth/session"
+handler = "auth_session"
+description = "legacy local_backend.py:2261"
+
+[[route]]
+id = "api_auth_csrf"
+method = "*"
+path = "/api/auth/csrf"
+handler = "static"
+body = "api_auth_csrf.json"
+description = "客户端 next-auth 登录前取 CSRF token（webview 112722@44100 期望 {csrfToken:string}）；精确路由须在 /api/auth/* 之前"
+
+[[route]]
+id = "api_auth_other"
+method = "*"
+path = "/api/auth/*"
+handler = "static"
+body = "api_auth_other.json"
+description = "legacy local_backend.py:2258"
+
+[[route]]
+id = "ces_wildcard"
+method = "*"
+path = "/ces/*"
+handler = "no_content"
+description = "legacy local_backend.py:2272"
+
+# ============================================================
+# 2.7 Skydive（Windows 固定连接 https+skydive-v1://chatgpt.com/realtime/sd）
+# ============================================================
+
+[[route]]
+id = "skydive_realtime"
+host = "chatgpt.com"
+method = "*"
+path = "/realtime/sd"
+handler = "skydive_proxy"
+description = "Skydive v1 固定端点；转发到 fake_services.json 的 skydive.base_url（留空 → 503 提示去配置）"
+
+# ============================================================
+# 2.8 实时语音（voice）与电脑操控实时通道（cua）
+# ============================================================
+
+[[route]]
+id = "voice_realtime_connections"
+host = "chatgpt.com"
+method = "*"
+path = "/realtime/v1/voice/connections"
+handler = "voice_proxy"
+description = "实时语音 WebRTC 连接端点；转发到 fake_services.json 的 voice.base_url（留空 → 503 提示去配置）"
+
+[[route]]
+id = "voice_realtime_calls"
+host = "chatgpt.com"
+method = "*"
+path = "/backend-api/wham/realtime/calls"
+handler = "voice_proxy"
+description = "实时语音 calls 通道；转发到 fake_services.json 的 voice.base_url（留空 → 503 提示去配置）"
+
+[[route]]
+id = "cua_realtime"
+host = "chatgpt.com"
+method = "*"
+path = "/realtime/cua"
+handler = "cua_proxy"
+description = "电脑操控实时通道（CUA）；转发到 fake_services.json 的 cua.base_url（留空 → 503 提示去配置）"
+
+# ============================================================
+# 2.9 输入框预测（cloud composer prediction）
+# ============================================================
+
+[[route]]
+id = "prediction"
+host = "chatgpt.com"
+method = "*"
+path = "/backend-api/codex-app-server/prediction"
+handler = "prediction_proxy"
+description = "输入框预测（cloud composer prediction）；转发到 fake_services.json 的 prediction.base_url（留空 → 503 提示去配置）"
+
+# ============================================================
+# 2.10 听写流式（dictation WebSocket）
+# ============================================================
+
+[[route]]
+id = "dictation_stream"
+host = "chatgpt.com"
+method = "*"
+path = "/backend-api/dictation/stream"
+handler = "dictation_proxy"
+description = "听写流式 WebSocket（v1）；转发到 fake_services.json 的 dictation.base_url（留空 → 503 提示去配置）"
+
+[[route]]
+id = "dictation_stream_v2"
+host = "chatgpt.com"
+method = "*"
+path = "/backend-api/dictation/v2/stream"
+handler = "dictation_proxy"
+description = "听写流式 WebSocket（v2）；转发到 fake_services.json 的 dictation.base_url（留空 → 503 提示去配置）"
+
+# ============================================================
+# 2.11 图像生成（imagegen）
+# ============================================================
+
+[[route]]
+id = "images_generations"
+host = "chatgpt.com"
+method = "*"
+path = "/backend-api/codex/images/generations"
+handler = "images_proxy"
+description = "图像生成（imagegen generate）；转发到 fake_services.json 的 images.base_url（留空 → 503 提示去配置）"
+
+[[route]]
+id = "images_edits"
+host = "chatgpt.com"
+method = "*"
+path = "/backend-api/codex/images/edits"
+handler = "images_proxy"
+description = "图像编辑（imagegen edit）；转发到 fake_services.json 的 images.base_url（留空 → 503 提示去配置）"
+
+# ============================================================
+# 2.12 切换前 P0 兜底（旧后端未建模分支回 200 {}）
+# ============================================================
+
+[[route]]
+id = "celsius_ws_user"
+method = "*"
+path = "/backend-api/celsius/ws/user"
+handler = "static"
+body = "celsius_ws_user.json"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "wham_analytics_events_events"
+method = "*"
+path = "/backend-api/wham/analytics-events/events"
+handler = "static"
+body = "wham_analytics_events_events.json"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "aip_connectors_links_list_accessible"
+method = "*"
+path = "/backend-api/aip/connectors/links/list_accessible"
+handler = "static"
+body = "aip_connectors_links_list_accessible.json"
+description = "legacy local_backend.py:1644"
+
+# ============================================================
+# 2.12a aip 连接器具体子路径（TASK-207 P1-25）：必须排在 aip_connector_link / links/{link_id} / {connector_id} 之前
+# ============================================================
+
+[[route]]
+id = "aip_connectors_links_noauth"
+method = "POST"
+path = "/backend-api/aip/connectors/links/noauth"
+handler = "aip_connectors_v2"
+description = "legacy local_backend.py:1657"
+
+[[route]]
+id = "aip_connectors_links_oauth"
+method = "POST"
+path = "/backend-api/aip/connectors/links/oauth"
+handler = "aip_connectors_v2"
+description = "legacy local_backend.py:1657"
+
+[[route]]
+id = "aip_connectors_links_api_key"
+method = "POST"
+path = "/backend-api/aip/connectors/links/api_key"
+handler = "aip_connectors_v2"
+description = "legacy local_backend.py:1657"
+
+[[route]]
+id = "aip_connectors_mcp_create"
+method = "POST"
+path = "/backend-api/aip/connectors/mcp"
+handler = "aip_connectors_v2"
+description = "legacy local_backend.py:1661"
+
+[[route]]
+id = "aip_connectors_mcp_refresh_actions"
+method = "POST"
+path = "/backend-api/aip/connectors/mcp/refresh_actions"
+handler = "aip_connectors_v2"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "aip_connectors_mcp_oauth_config"
+method = "POST"
+path = "/backend-api/aip/connectors/mcp/oauth_config"
+handler = "aip_connectors_v2"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "aip_connectors_service_accounts_links_list"
+method = "POST"
+path = "/backend-api/aip/connectors/service_accounts/links/list"
+handler = "aip_connectors_v2"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "aip_connectors_service_accounts_links_api_key"
+method = "POST"
+path = "/backend-api/aip/connectors/service_accounts/links/api_key"
+handler = "aip_connectors_v2"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "aip_connectors_service_accounts_links_item"
+method = "DELETE"
+path = "/backend-api/aip/connectors/service_accounts/links/{link_id}"
+handler = "aip_connectors_v2"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "aip_connectors_batch"
+method = "POST"
+path = "/backend-api/aip/connectors/batch"
+handler = "aip_connectors_v2"
+description = "legacy local_backend.py:1661"
+
+[[route]]
+id = "aip_connectors_email_send"
+method = "POST"
+path = "/backend-api/aip/connectors/email/send_email"
+handler = "aip_connectors_v2"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "aip_connectors_email_unsend"
+method = "POST"
+path = "/backend-api/aip/connectors/email/unsend_email"
+handler = "aip_connectors_v2"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "aip_connectors_email_status"
+method = "POST"
+path = "/backend-api/aip/connectors/email/send_email_status"
+handler = "aip_connectors_v2"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "aip_connectors_github_has_installations"
+method = "POST"
+path = "/backend-api/aip/connectors/github/has_installations"
+handler = "aip_connectors_v2"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "aip_connector_link"
+method = "*"
+path = "/backend-api/aip/connectors/{connector_id}/link"
+handler = "aip_connector_link"
+description = "legacy local_backend.py:1649"
+
+[[route]]
+id = "aip_connector_tos"
+method = "*"
+path = "/backend-api/aip/connectors/{connector_id}/tos"
+handler = "aip_connector_tos"
+description = "legacy local_backend.py:1653"
+
+[[route]]
+id = "aip_connectors_links_item"
+method = "*"
+path = "/backend-api/aip/connectors/links/{link_id}"
+handler = "aip_connector_link"
+description = "legacy local_backend.py:1657"
+
+[[route]]
+id = "aip_connectors_detail"
+method = "*"
+path = "/backend-api/aip/connectors/{connector_id}"
+handler = "aip_connector_detail"
+description = "legacy local_backend.py:1661"
+
+# ============================================================
+# 2.12b by-template（TASK-207 P1-26）：消费点 509236@4560801 解构 {connectors}，静态 {} 会抛错。
+# TASK-212 低-5：移除被本路由永久遮蔽的静态路由 ps_connectors_by_template 与 ps_connectors_by_template.json。
+# ============================================================
+
+[[route]]
+id = "ps_connectors_by_template_live"
+method = "*"
+path = "/backend-api/ps/connectors/by-template"
+handler = "ps_plugin_admin"
+description = "legacy local_backend.py:2266"
+
+# ============================================================
+# 2.13 设置面 P1 批次 A（TASK-205）：通知中心 / 固定项 / 录制语音 / TBO / 账户通知与会话撤销
+# 旧后端无显式分支（除已改的 /pins、/automations、/ps/plugins/*/skills/*、user-preferences），
+# 统一走 /backend-api/ 兜底 200 {}（local_backend.py:2266）。
+# ============================================================
+
+[[route]]
+id = "notifications_counts"
+method = "*"
+path = "/backend-api/notifications/counts"
+handler = "notifications_center"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "notifications_grouped"
+method = "*"
+path = "/backend-api/notifications/grouped"
+handler = "notifications_center"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "notifications_mark_read"
+method = "POST"
+path = "/backend-api/notifications/mark-read"
+handler = "notifications_center"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automations_save"
+method = "POST"
+path = "/backend-api/automations/save"
+handler = "automations"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automations_remove"
+method = "POST"
+path = "/backend-api/automations/remove"
+handler = "automations"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automations_set_status"
+method = "POST"
+path = "/backend-api/automations/set_status"
+handler = "automations"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automations_run_on"
+method = "POST"
+path = "/backend-api/automations/run-on"
+handler = "automations"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automations_query"
+method = "POST"
+path = "/backend-api/automations/query"
+handler = "automations"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automations_schedule_policy"
+method = "*"
+path = "/backend-api/automations/schedule_policy"
+handler = "automations"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automation_item"
+method = "*"
+path = "/backend-api/automation/{automation_id}"
+handler = "automations"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "pins_item"
+method = "*"
+path = "/backend-api/pins/{item_type}/{item_id}"
+handler = "pins"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "record_settings_preferences"
+method = "*"
+path = "/backend-api/record/settings/preferences"
+handler = "record_voice"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "record_notes"
+method = "*"
+path = "/backend-api/record/notes"
+handler = "record_voice"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "record_hosted_meetings"
+method = "*"
+path = "/backend-api/record/hosted-meetings"
+handler = "record_voice"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "conversation_voice_status"
+method = "*"
+path = "/backend-api/conversation/voice/status"
+handler = "record_voice"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "tbo_by_thread"
+host = "chatgpt.com"
+method = "GET"
+path = "/backend-api/tbo/by-thread/{thread_id}"
+handler = "static"
+body = "tbo_by_thread.json"
+status = 404
+description = "客户端轮询 /tbo/by-thread/{thread_id}；404=该线程无 tbo 档案（客户端 VZiT.p 把 404 当 null）；旧后端未建模"
+
+[[route]]
+id = "tbo_computers"
+method = "*"
+path = "/backend-api/tbo/{tbo_id}/computers"
+handler = "tbo_onboarding"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "tbo_onboarding_connections"
+method = "*"
+path = "/backend-api/tbo/onboarding/connections"
+handler = "tbo_onboarding"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_restrictions_notice"
+method = "*"
+path = "/backend-api/accounts/restrictions/notice"
+handler = "accounts_notices"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_warnings_notice"
+method = "*"
+path = "/backend-api/accounts/warnings/notice"
+handler = "accounts_notices"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_data_usage_for_training"
+method = "*"
+path = "/backend-api/accounts/data_usage_for_training"
+handler = "accounts_notices"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_sessions_revoke"
+method = "POST"
+path = "/backend-api/accounts/sessions/revoke"
+handler = "accounts_sessions_revoke"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_logout_all"
+method = "POST"
+path = "/backend-api/accounts/logout_all"
+handler = "accounts_sessions_revoke"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_trusted_devices_revoke"
+method = "POST"
+path = "/backend-api/accounts/trusted_devices/revoke"
+handler = "accounts_sessions_revoke"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "trusted_devices_revoke"
+method = "POST"
+path = "/backend-api/trusted_devices/revoke"
+handler = "accounts_sessions_revoke"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "client_application_permissions_revoke"
+method = "POST"
+path = "/backend-api/client_applications/{client_id}/permissions/revoke"
+handler = "accounts_sessions_revoke"
+description = "legacy local_backend.py:2266"
+
+# ============================================================
+# 2.14 设置面 P1 批次 B（TASK-207）：账户安全 / 支付钱包 / 连接器与服务账号 / 资料与周边设置
+# 旧后端除已在前文建模的显式分支外，统一走 /backend-api/ 兜底 200 {}（local_backend.py:2266）。
+# 顺序约定：具体路径在前、通配在后；/aip/connectors/*、/ps/plugins/* 具体路径见 2.12a / 2.13a。
+# ============================================================
+
+
+[[route]]
+id = "accounts_security_settings_info"
+method = "GET"
+path = "/backend-api/accounts/security_settings/info"
+handler = "accounts_security"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_security_advanced_protection_disable"
+method = "*"
+path = "/backend-api/accounts/security_settings/advanced_protection_mode/disable"
+handler = "accounts_security"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "cyber_verification_status"
+method = "GET"
+path = "/backend-api/cyber_verification/status"
+handler = "accounts_security"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_security_session_review_ack"
+method = "POST"
+path = "/backend-api/accounts/security/session_review/acknowledge"
+handler = "accounts_security"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_deactivate"
+method = "POST"
+path = "/backend-api/accounts/deactivate"
+handler = "accounts_security"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_transfer_copy"
+method = "POST"
+path = "/backend-api/accounts/transfer/copy"
+handler = "accounts_security"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_transfer_recover"
+method = "POST"
+path = "/backend-api/accounts/transfer/recover"
+handler = "accounts_security"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_transfer_status"
+method = "GET"
+path = "/backend-api/accounts/transfer/status"
+handler = "accounts_security"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_user_events"
+method = "GET"
+path = "/backend-api/accounts/user_events"
+handler = "accounts_security"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "accounts_customer_balance"
+method = "GET"
+path = "/backend-api/accounts/{account_id}/customer-balance"
+handler = "payments_wallet"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "payments_complete_payment_invoice_details"
+method = "*"
+path = "/backend-api/payments/complete_payment/invoice_details"
+handler = "payments_wallet"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "subscriptions_complete_payment_invoice_details"
+method = "*"
+path = "/backend-api/subscriptions/complete_payment/invoice_details"
+handler = "payments_wallet"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "payments_invoice_expensing"
+method = "*"
+path = "/backend-api/payments/invoice-expensing"
+handler = "payments_wallet"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "payments_invoice_expensing_send"
+method = "POST"
+path = "/backend-api/payments/invoice-expensing/{invoice_id}/send"
+handler = "payments_wallet"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "payments_billing_mandate_authorization"
+method = "POST"
+path = "/backend-api/payments/billing/mandate-authorization"
+handler = "payments_wallet"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "payments_checkout_session"
+method = "GET"
+path = "/backend-api/payments/checkout/{processor_entity}/{checkout_session_id}"
+handler = "payments_wallet"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "ps_v2_links_credentials"
+method = "POST"
+path = "/backend-api/ps/v2/links/credentials"
+handler = "ps_v2_links"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "ps_v2_links_siwc_start"
+method = "POST"
+path = "/backend-api/ps/v2/links/siwc/start"
+handler = "ps_v2_links"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "ps_v2_links_item"
+method = "*"
+path = "/backend-api/ps/v2/links/{link_id}"
+handler = "ps_v2_links"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "ps_v2_service_accounts_workspace_connections"
+method = "*"
+path = "/backend-api/ps/v2/service_accounts/{account_user_id}/workspace_connections"
+handler = "ps_v2_links"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "ps_v2_service_accounts_workspace_connection_item"
+method = "*"
+path = "/backend-api/ps/v2/service_accounts/{account_user_id}/workspace_connections/{link_id}"
+handler = "ps_v2_links"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "ps_v2_service_accounts_link_shares"
+method = "*"
+path = "/backend-api/ps/v2/service_accounts/{service_account_user_id}/link_shares"
+handler = "ps_v2_links"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "ps_v2_workspace_connections_deployment_choices"
+method = "*"
+path = "/backend-api/ps/v2/workspace_connections/deployment_choices"
+handler = "ps_v2_links"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "ps_plugins_templates_item"
+method = "*"
+path = "/backend-api/ps/plugins/{plugin_id}/templates/{template_id}"
+handler = "ps_plugin_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "ps_plugins_templates_instantiate"
+method = "POST"
+path = "/backend-api/ps/plugins/{plugin_id}/templates/{template_id}/instantiate"
+handler = "ps_plugin_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "ps_plugins_admin_detail"
+method = "GET"
+path = "/backend-api/ps/plugins/admin/{plugin_id}"
+handler = "ps_plugin_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "ps_plugin_shares_item"
+method = "GET"
+path = "/backend-api/ps/plugin-shares/{share_key}"
+handler = "ps_plugin_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "wham_github_installations_v2"
+method = "GET"
+path = "/backend-api/wham/github/installations/v2"
+handler = "wham_code_hosting"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "wham_github_list_repositories"
+method = "GET"
+path = "/backend-api/wham/github/list-repositories"
+handler = "wham_code_hosting"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "wham_gitlab_read_discussions"
+method = "POST"
+path = "/backend-api/wham/gitlab/operations/read-discussions"
+handler = "wham_code_hosting"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "wham_gitlab_read_media"
+method = "POST"
+path = "/backend-api/wham/gitlab/operations/read-media"
+handler = "wham_code_hosting"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "wham_gitlab_operations_wildcard"
+method = "*"
+path = "/backend-api/wham/gitlab/operations/*"
+handler = "wham_code_hosting"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "startups_benefits_eligibility"
+method = "GET"
+path = "/backend-api/startups/benefits/eligibility"
+handler = "startups_benefits"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "startups_benefits_partners"
+method = "GET"
+path = "/backend-api/startups/benefits/partners"
+handler = "startups_benefits"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "startups_benefits_api_organizations"
+method = "GET"
+path = "/backend-api/startups/benefits/accounts/{account_id}/api-organizations"
+handler = "startups_benefits"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "startups_benefits_wildcard"
+method = "*"
+path = "/backend-api/startups/benefits/*"
+handler = "startups_benefits"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "product_account_links_ads_benefits"
+method = "GET"
+path = "/backend-api/product-account-links/accounts/{account_id}/ads-benefits/{program_id}"
+handler = "startups_benefits"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "product_account_links_shipyard_api_claim"
+method = "POST"
+path = "/backend-api/product-account-links/accounts/{account_id}/benefits/shipyard_api_credits/claim"
+handler = "startups_benefits"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "product_account_links_shipyard_workspace_claim"
+method = "POST"
+path = "/backend-api/product-account-links/accounts/{account_id}/benefits/shipyard_workspace_credits/claim"
+handler = "startups_benefits"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "product_account_links_wildcard"
+method = "*"
+path = "/backend-api/product-account-links/*"
+handler = "startups_benefits"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "user_segments_business_upsell"
+method = "GET"
+path = "/backend-api/user_segments/business_upsell"
+handler = "profiles_bazaar"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "user_segments_codex_surface_usage"
+method = "GET"
+path = "/backend-api/user_segments/codex_surface_usage"
+handler = "profiles_bazaar"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "bazaar_history"
+method = "GET"
+path = "/backend-api/bazaar/history"
+handler = "profiles_bazaar"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "bazaar_preferences"
+method = "GET"
+path = "/backend-api/bazaar/preferences"
+handler = "profiles_bazaar"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "bazaar_profile"
+method = "*"
+path = "/backend-api/bazaar/profile"
+handler = "profiles_bazaar"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "settings_user_bazaar_consent_seen"
+method = "POST"
+path = "/backend-api/settings/user/bazaar/consent/seen"
+handler = "profiles_bazaar"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "profiles_me_page_pins"
+method = "*"
+path = "/backend-api/profiles/me/page/pins"
+handler = "profiles_bazaar"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "profiles_me_page_pin_item"
+method = "DELETE"
+path = "/backend-api/profiles/me/page/pins/{pin_id}"
+handler = "profiles_bazaar"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "profiles_me_page_pin_options"
+method = "GET"
+path = "/backend-api/profiles/me/page/pin_options"
+handler = "profiles_bazaar"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "profiles_v2_me_page_pins"
+method = "*"
+path = "/backend-api/profiles/v2/me/page/pins"
+handler = "profiles_bazaar"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "profiles_v2_me_page_pin_options"
+method = "GET"
+path = "/backend-api/profiles/v2/me/page/pin_options"
+handler = "profiles_bazaar"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "profiles_me_sticker_layout"
+method = "*"
+path = "/backend-api/profiles/me/sticker-layout"
+handler = "profiles_bazaar"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "profiles_me_stats_streak"
+method = "GET"
+path = "/backend-api/profiles/me/stats/streak"
+handler = "profiles_bazaar"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "flora_browser_passkey_item"
+method = "*"
+path = "/backend-api/flora/browser/passkeys/{credential_id}"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "flora_browser_form_fill"
+method = "POST"
+path = "/backend-api/flora/browser/form-fill"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "flora_browser_handoff"
+method = "GET"
+path = "/backend-api/flora/browser/handoff"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "flora_browser_qr_code"
+method = "GET"
+path = "/backend-api/flora/browser/qr-code"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "flora_browser_preview_availability"
+method = "GET"
+path = "/backend-api/flora/browser/preview/availability"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "flora_browser_preview_startup"
+method = "GET"
+path = "/backend-api/flora/browser/preview/startup"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "flora_subagent_thread_turns"
+method = "GET"
+path = "/backend-api/flora/subagent/thread/turns"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "flora_browser_password_manager_access_requests"
+method = "POST"
+path = "/backend-api/flora/browser/password-managers/{provider}/access-requests"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "flora_browser_password_manager_access_request_status"
+method = "POST"
+path = "/backend-api/flora/browser/password-managers/{provider}/access-requests/status"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "password_manager_enrollment"
+method = "POST"
+path = "/backend-api/password-managers/1password/enrollment"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "password_managers_wildcard"
+method = "*"
+path = "/backend-api/password-managers/*"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "flora_workspace_reset"
+method = "POST"
+path = "/backend-api/flora/workspace/reset"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "dictation_custom_dictionary"
+method = "*"
+path = "/backend-api/dictation/custom_dictionary"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "dictation_custom_dictionary_words"
+method = "*"
+path = "/backend-api/dictation/custom_dictionary/words"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "dictation_custom_dictionary_word_item"
+method = "DELETE"
+path = "/backend-api/dictation/custom_dictionary/words/{word_id}"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "dictation_words"
+method = "*"
+path = "/backend-api/dictation/words"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "dictation_upload_asset"
+method = "POST"
+path = "/backend-api/dictation/upload-asset"
+handler = "flora_settings"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "memories_about_you_summary_regenerate"
+method = "POST"
+path = "/backend-api/memories/about_you/summary/regenerate"
+handler = "flora_settings"
+description = "legacy local_backend.py:1589"
+
+[[route]]
+id = "memories_about_you_summary_stream"
+method = "POST"
+path = "/backend-api/memories/about_you/summary/stream"
+handler = "flora_settings"
+description = "legacy local_backend.py:1589"
+
+
+# ============================================================
+# 2.15 设置面 P2 批次 + TASK-205 自报欠账（TASK-208）：通知已读 / 录制会议与笔记删除 / 定时任务运行 /
+# 导入记忆 / 工作区管理最小面。旧后端除 /wham/browser/settings（1150）、/wham/remote/control*（939）
+# 外无显式分支，统一走 /backend-api/ 兜底 200 {}（local_backend.py:2266）；技能开关联动、浏览器设置落盘、
+# 远程控制、实时语音 calls 兜底由 handlers_extra7 拦截既有 handler 名完成，不新增路由。
+# 顺序约定：具体路径在前、参数路由在后。
+# ============================================================
+
+[[route]]
+id = "notifications_group_read"
+method = "POST"
+path = "/backend-api/notifications/groups/workspace_join_requests/read"
+handler = "notifications_read"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "notifications_page_read"
+method = "POST"
+path = "/backend-api/notifications/pages/{page_id}/read"
+handler = "notifications_read"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "notifications_conversation_claim_seeded"
+method = "POST"
+path = "/backend-api/notifications/conversation/{conversation_id}/claim_seeded"
+handler = "notifications_read"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "notifications_subscription_deregister"
+method = "DELETE"
+path = "/backend-api/notifications/subscription/deregister"
+handler = "notifications_read"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "notifications_item_read"
+method = "POST"
+path = "/backend-api/notifications/{notification_id}/read"
+handler = "notifications_read"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "pages_mentions_inbox_read"
+method = "POST"
+path = "/backend-api/pages/mentions/inbox/{notification_id}/read"
+handler = "notifications_read"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "record_hosted_meetings_active"
+method = "GET"
+path = "/backend-api/record/hosted-meetings/active"
+handler = "record_voice"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "record_hosted_meeting_item"
+method = "GET"
+path = "/backend-api/record/hosted-meetings/{session_id}"
+handler = "record_voice"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "record_hosted_meeting_cancel"
+method = "POST"
+path = "/backend-api/record/hosted-meetings/{session_id}/cancel"
+handler = "record_voice"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "record_note_item"
+method = "DELETE"
+path = "/backend-api/record/notes/{note_id}"
+handler = "record_voice"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "record_calendar_agenda"
+method = "GET"
+path = "/backend-api/record/calendar/agenda"
+handler = "record_voice"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automation_run"
+method = "POST"
+path = "/backend-api/automation/{automation_id}/run"
+handler = "automation_runs"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automation_run_status"
+method = "GET"
+path = "/backend-api/automation/{automation_id}/run/{idempotency_key}"
+handler = "automation_runs"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automation_runs"
+method = "GET"
+path = "/backend-api/automation/{automation_id}/runs"
+handler = "automation_runs"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automation_runs_latest"
+method = "GET"
+path = "/backend-api/automation/{automation_id}/runs/latest"
+handler = "automation_runs"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automation_run_item"
+method = "GET"
+path = "/backend-api/automation/{automation_id}/runs/{run_id}"
+handler = "automation_runs"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automation_run_read"
+method = "POST"
+path = "/backend-api/automation/{automation_id}/runs/{run_id}/read"
+handler = "automation_runs"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automation_execution_threads"
+method = "GET"
+path = "/backend-api/automation/{automation_id}/execution_threads"
+handler = "automation_runs"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automation_latest_backing_run"
+method = "GET"
+path = "/backend-api/automation/{automation_id}/latest_backing_run"
+handler = "automation_runs"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "automations_generate_creation_prompt"
+method = "POST"
+path = "/backend-api/automations/generate_creation_prompt"
+handler = "automation_runs"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "wham_memories_import"
+method = "GET"
+path = "/backend-api/wham/memories/import"
+handler = "wham_memories_import"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_users"
+method = "GET"
+path = "/backend-api/accounts/{account_id}/users"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_users_owner_count"
+method = "GET"
+path = "/backend-api/accounts/{account_id}/users/owner_count"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_users_seat_type_counts"
+method = "GET"
+path = "/backend-api/accounts/{account_id}/users/seat_type_counts"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_user_item"
+method = "*"
+path = "/backend-api/accounts/{account_id}/users/{user_id}"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_user_onboarding_answers"
+method = "*"
+path = "/backend-api/accounts/{account_id}/users/{user_id}/onboarding_answers"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_user_onboarding_information"
+method = "GET"
+path = "/backend-api/accounts/{account_id}/users/{user_id}/onboarding_information"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_user_seat_update"
+method = "POST"
+path = "/backend-api/accounts/{account_id}/users/{user_id}/seat/update"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_invites"
+method = "*"
+path = "/backend-api/accounts/{account_id}/invites"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_invites_request"
+method = "*"
+path = "/backend-api/accounts/{account_id}/invites/request"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_invites_accept_all_requests"
+method = "POST"
+path = "/backend-api/accounts/{account_id}/invites/accept_all_requests"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_invite_item"
+method = "PATCH"
+path = "/backend-api/accounts/{account_id}/invites/{invite_id}"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_invite_resend"
+method = "POST"
+path = "/backend-api/accounts/{account_id}/invites/{invite_id}/resend"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_teams"
+method = "*"
+path = "/backend-api/accounts/{account_id}/teams"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_teams_avatars"
+method = "GET"
+path = "/backend-api/accounts/{account_id}/teams/avatars"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_team_item"
+method = "*"
+path = "/backend-api/accounts/{account_id}/teams/{team_id}"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_team_activities"
+method = "GET"
+path = "/backend-api/accounts/{account_id}/teams/{team_id}/activities"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_team_dots"
+method = "POST"
+path = "/backend-api/accounts/{account_id}/teams/{team_id}/dots"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_team_join"
+method = "POST"
+path = "/backend-api/accounts/{account_id}/teams/{team_id}/join"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_team_members"
+method = "*"
+path = "/backend-api/accounts/{account_id}/teams/{team_id}/members"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_team_members_batch"
+method = "POST"
+path = "/backend-api/accounts/{account_id}/teams/{team_id}/members/batch"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_team_sites"
+method = "GET"
+path = "/backend-api/accounts/{account_id}/teams/{team_id}/sites"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_team_spaces"
+method = "GET"
+path = "/backend-api/accounts/{account_id}/teams/{team_id}/spaces"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_policy_acknowledge"
+method = "*"
+path = "/backend-api/accounts/{account_id}/workspace_policy/acknowledge"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "workspace_policy"
+method = "*"
+path = "/backend-api/accounts/{account_id}/workspace_policy"
+handler = "workspace_admin"
+description = "legacy local_backend.py:2266"
+
+[[route]]
+id = "favicon_ico"
+host = "chatgpt.com"
+method = "GET"
+path = "/favicon.ico"
+handler = "static"
+body = "favicon_ico.json"
+status = 404
+description = "客户端 webview 启动时请求 /favicon.ico；静态 404（旧后端非 backend-api 路径走 _not_found 404）"
+
+# ============================================================
+# 2.13 客户端真实端点缺口补齐（2026-12-26 路由覆盖审计；旧后端未建模）
+# 顺序：具体路径在前；`tbo_primary` 必须在 `tbo_item` 之前，
+# `conversations/{id}` 放在既有 batch/search/by-work-thread 之后。
+# 明确不做：/backend-api/codex/responses（HTTP/WS 代理）、/backend-api/f/conversation（WS 升级）、
+# codex-cloud-backend.chatgpt.com、api.openai.com、api.chatgpt.com（hosts 未映射）、/api/codex/* 别名。
+# ============================================================
+
+[[route]]
+id = "account_entitlements"
+method = "GET"
+path = "/backend-api/v1/entitlements"
+handler = "entitlements"
+description = "GET /backend-api/v1/entitlements（webview 509236@4765322）；account_id + refresh_after_seconds + can_edit_empty_showcase"
+
+[[route]]
+id = "wham_profiles_username_check"
+method = "*"
+path = "/backend-api/wham/profiles/username/check"
+handler = "wham_profiles_username_check"
+description = "GET/POST /backend-api/wham/profiles/username/check（webview 509236@14056836；handler 由 handlers.rs 实现）"
+
+[[route]]
+id = "wham_profiles_me_photo"
+method = "POST"
+path = "/backend-api/wham/profiles/me/photo"
+handler = "wham_profiles_me_photo"
+description = "POST /backend-api/wham/profiles/me/photo（webview 509236@14055391，回 asset_pointer；handler 由 handlers.rs 实现）"
+
+[[route]]
+id = "wham_code_review_repo_root"
+method = "*"
+path = "/backend-api/wham/settings/code_review/"
+handler = "code_review_repo"
+description = "legacy local_backend.py:1889（尾斜杠命中旧 startswith 分支；复用 code_review_repo）"
+
+[[route]]
+id = "wham_code_review_repo_wild"
+method = "*"
+path = "/backend-api/wham/settings/code_review/*"
+handler = "code_review_repo"
+description = "legacy local_backend.py:1889"
+
+[[route]]
+id = "codex_remote_control"
+method = "*"
+path = "/backend-api/codex/remote/control/*"
+handler = "codex_remote_control"
+description = "GET/POST /backend-api/codex/remote/control/*（app.asar 601@3774773/@3830760）；环境列表 + 未实现登记返回 404 detail"
+
+[[route]]
+id = "codex_sites_session_bootstrap"
+method = "POST"
+path = "/backend-api/codex/sites/session_bootstrap"
+handler = "codex_sites"
+description = "POST /backend-api/codex/sites/session_bootstrap（app.asar 601@3028410；zod 要求 status=issued + id_token + expires_in）"
+
+[[route]]
+id = "codex_sites_access"
+method = "GET"
+path = "/backend-api/codex/sites/access"
+handler = "codex_sites"
+description = "GET /backend-api/codex/sites/access（webview 509236@4398224 读 enabled）"
+
+[[route]]
+id = "dictation_stream_connect_info"
+method = "*"
+path = "/backend-api/codex/dictation-stream-connect-info"
+handler = "dictation_stream_connect_info"
+description = "GET /backend-api/codex/dictation-stream-connect-info（app.asar 601@509754 同路径拦截返回 websocketUrl/protocols）"
+
+[[route]]
+id = "flora_cca_executor"
+method = "*"
+path = "/backend-api/flora/cca/executor"
+handler = "flora_cca_executor"
+description = "POST/DELETE /backend-api/flora/cca/executor（app.asar 601@4932649/@4933451）；POST 回 executor 对象，DELETE 回裸整数"
+
+[[route]]
+id = "meetings_stream_sessions"
+method = "*"
+path = "/backend-api/meetings/stream/v2/sessions*"
+handler = "meetings_stream"
+description = "GET/POST /backend-api/meetings/stream/v2/sessions*（app.asar 601@3396021/@4872922）；成功形状 unverified"
+
+[[route]]
+id = "tbo_primary"
+method = "*"
+path = "/backend-api/tbo/primary"
+handler = "tbo_primary"
+description = "GET/PUT/DELETE /backend-api/tbo/primary（webview 19850@1251、913149@486、509236@11613949）；空 primary 形态"
+
+[[route]]
+id = "tbo_item"
+method = "GET"
+path = "/backend-api/tbo/{tbo_id}"
+handler = "tbo_item"
+description = "GET /backend-api/tbo/{tbo_id}（webview 509236@11437037）；本地无 TBO 档案，404 detail"
+
+[[route]]
+id = "skydive_feedback_complete"
+method = "POST"
+path = "/backend-api/conversation/voice/skydive/feedback/complete"
+handler = "static"
+body = "skydive_feedback_complete.json"
+description = "POST /backend-api/conversation/voice/skydive/feedback/complete（docs/specs/skydive-protocol.md 端点串）；回 {}"
+
+[[route]]
+id = "wham_workspace_messages"
+method = "*"
+path = "/backend-api/wham/workspace-messages"
+handler = "wham_workspace_messages"
+description = "GET /backend-api/wham/workspace-messages（webview 151612@4516；codex.exe GetWorkspaceMessagesResponse 3 字段）"
+
+[[route]]
+id = "wham_security_setup"
+method = "GET"
+path = "/backend-api/wham/security-setup"
+handler = "static"
+body = "wham_security_setup.json"
+description = "GET /backend-api/wham/security-setup（codex.exe security_setup.rs；GetAccountSecuritySetupResponse 1 字段 notice:null）"
+
+[[route]]
+id = "wham_thread_estimates_query"
+method = "POST"
+path = "/backend-api/wham/usage/thread-estimates/query"
+handler = "wham_thread_estimates_query"
+description = "POST /backend-api/wham/usage/thread-estimates/query（codex.exe chatgpt_turn_cost.rs）；threads map 形态 unverified"
+
+[[route]]
+id = "wham_agent_identities_jwks"
+method = "GET"
+path = "/backend-api/wham/agent-identities/jwks"
+handler = "static"
+body = "wham_agent_identities_jwks.json"
+description = "GET /backend-api/wham/agent-identities/jwks（codex.exe 318163158）；空 JWKS"
+
+[[route]]
+id = "agent_identities_jwks"
+method = "GET"
+path = "/backend-api/agent-identities/jwks"
+handler = "static"
+body = "agent_identities_jwks.json"
+description = "GET /backend-api/agent-identities/jwks（codex.exe 318163158）；空 JWKS"
+
+[[route]]
+id = "conversation_stream_status"
+method = "GET"
+path = "/backend-api/conversation/{conversation_id}/stream_status"
+handler = "static"
+body = "conversation_stream_status.json"
+description = "GET /backend-api/conversation/{conversation_id}/stream_status（webview 509236@5203311、184302@3088）；status=COMPLETE"
+
+[[route]]
+id = "conversation_by_id"
+method = "GET"
+path = "/backend-api/conversations/{conversation_id}"
+handler = "conversation_by_id"
+description = "GET /backend-api/conversations/{conversation_id}（webview 509236@6201349、165223@14452）；空会话对象"
+
+[[route]]
+id = "conversation_messages"
+method = "GET"
+path = "/backend-api/conversations/{conversation_id}/messages"
+handler = "conversation_messages"
+description = "GET /backend-api/conversations/{conversation_id}/messages（webview 165223@14452/@15978）；空分页对象"
+
+[[route]]
+id = "accounts_pending_join_requests"
+method = "GET"
+path = "/backend-api/accounts/pending_join_requests"
+handler = "static"
+body = "accounts_pending_join_requests.json"
+description = "GET /backend-api/accounts/pending_join_requests（webview 509236@5016467 读 requests 数组）"
+
+[[route]]
+id = "accounts_users_name"
+method = "*"
+path = "/backend-api/accounts/users/name"
+handler = "accounts_users_name"
+description = "PATCH /backend-api/accounts/users/name（webview 509236@5470095；响应体不被消费）"
+
+[[route]]
+id = "onboarding_recommendations"
+method = "*"
+path = "/backend-api/onboarding/recommendations"
+handler = "onboarding_recommendations"
+description = "GET/POST /backend-api/onboarding/recommendations（webview 509236@11074370）；GET status=unavailable"
+
+[[route]]
+id = "stop_conversation"
+method = "POST"
+path = "/backend-api/stop_conversation"
+handler = "static"
+body = "stop_conversation.json"
+description = "POST /backend-api/stop_conversation（webview 509236@5265911）；回 {}"
+
+[[route]]
+id = "f_steer_turn"
+method = "POST"
+path = "/backend-api/f/steer_turn"
+handler = "static"
+body = "f_steer_turn.json"
+description = "POST /backend-api/f/steer_turn（webview 509236@5265446）；回 {}"
+
+[[route]]
+id = "wham_shared_threads_item"
+method = "GET"
+path = "/backend-api/wham/shared_threads/{share_id}"
+handler = "wham_shared_threads_item"
+description = "GET /backend-api/wham/shared_threads/{share_id}（webview 141500@916、142398@22120）；本地无快照，404 detail"
+
+[[route]]
+id = "wham_life_sciences_enroll"
+method = "POST"
+path = "/backend-api/wham/life-sciences/enroll"
+handler = "static"
+body = "wham_life_sciences_enroll.json"
+description = "POST /backend-api/wham/life-sciences/enroll（webview 151612@23174）；回 {}"
+
+[[route]]
+id = "codex_notification_subscriptions"
+method = "POST"
+path = "/backend-api/codex/notification/subscriptions"
+handler = "codex_notification_subscriptions"
+description = "POST /backend-api/codex/notification/subscriptions（webview 509236@13721713）；校验 account_id/account_user_id/renewal_seconds"
+
+[[route]]
+id = "estuary_content"
+method = "*"
+path = "/backend-api/estuary/content*"
+handler = "estuary_content"
+description = "GET /backend-api/estuary/content*（app.asar 601@508752、webview 509236@4892718）；本地无资源，404 detail（unverified）"
+
+[[route]]
+id = "sentinel_sdk"
+method = "GET"
+path = "/backend-api/sentinel/sdk.js"
+handler = "sentinel_assets"
+description = "GET /backend-api/sentinel/sdk.js（webview 509236@5652522）；最小 JS stub 初始化 window.SentinelSDK"
+
+[[route]]
+id = "sentinel_frame"
+method = "GET"
+path = "/backend-api/sentinel/frame.html"
+handler = "sentinel_assets"
+description = "GET /backend-api/sentinel/frame.html；未找到消费点，最小 HTML（unverified）"
+
+[[route]]
+id = "wham_accounts_send_add_credits_nudge_email"
+method = "POST"
+path = "/backend-api/wham/accounts/send_add_credits_nudge_email"
+handler = "static"
+body = "wham_accounts_send_add_credits_nudge_email.json"
+description = "POST /backend-api/wham/accounts/send_add_credits_nudge_email（codex.exe 320343750；SendAddCreditsNudgeEmailResponse 1 字段 status=sent）"
+

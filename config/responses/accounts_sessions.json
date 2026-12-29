@@ -1,0 +1,47 @@
+{
+  "devices": [
+    {
+      "render_id": "device_local_1",
+      "session_id": "session_local_1",
+      "is_current_device": true,
+      "is_trusted_device": false,
+      "can_untrust": false,
+      "hashed_device_id": "hash_local_1",
+      "platform": "windows",
+      "os_version": "10.0.0",
+      "display_name": "Local Workstation",
+      "device_model": "Windows PC",
+      "last_signed_in_timestamp_second": 1766700000,
+      "last_signed_in_city": "Local",
+      "last_signed_in_region_code": "",
+      "last_signed_in_country": "US",
+      "location": "Local",
+      "client_type": "desktop",
+      "app_sessions": []
+    },
+    {
+      "render_id": "device_local_2",
+      "session_id": "",
+      "is_current_device": false,
+      "is_trusted_device": true,
+      "can_untrust": true,
+      "hashed_device_id": "hash_local_2",
+      "platform": "macos",
+      "os_version": "15.0",
+      "display_name": "Trusted Device",
+      "device_model": "Mac",
+      "last_signed_in_timestamp_second": 1766600000,
+      "last_signed_in_city": "Local",
+      "last_signed_in_region_code": "",
+      "last_signed_in_country": "US",
+      "location": "Local",
+      "client_type": "desktop",
+      "app_sessions": [
+        {
+          "client_name": "Local App",
+          "client_type": "app"
+        }
+      ]
+    }
+  ]
+}

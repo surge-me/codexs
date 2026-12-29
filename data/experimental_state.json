@@ -1,0 +1,39 @@
+{
+  "persistent_guard": true,
+  "all_model_persistent_enabled": true,
+  "all_levels_enabled": true,
+  "auto_compact_enabled": false,
+  "effort_visibility_enabled": true,
+  "all_levels_originals": {
+    "xiaoyiwork/DeepSeek_V4.1_Flash_1214": [
+      "low",
+      "high",
+      "max",
+      "ultra",
+      "persistent"
+    ],
+    "xiaoyiwork/GLM_5.4_VE": [
+      "low",
+      "high",
+      "max",
+      "ultra",
+      "persistent"
+    ],
+    "xiaoyiwork/Kimi_K3.1_Pro_VE": [
+      "low",
+      "high",
+      "max",
+      "ultra",
+      "persistent"
+    ],
+    "xiaoyiwork/MiniMax_M4": [
+      "low",
+      "high",
+      "max",
+      "ultra",
+      "persistent"
+    ]
+  },
+  "auto_compact_originals": {},
+  "effort_visibility_original": null
+}

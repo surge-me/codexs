@@ -1,0 +1,11 @@
+{
+  "is_enabled": true,
+  "unsupported_models": [],
+  "live_sample_rate": 1.0,
+  "catch_up_sample_rate": 1.0,
+  "prompt": "You predict the next message the user is about to send in this chat. Read the conversation and reply with ONE short, natural message the user is most likely to type next, in the same language as the user, at most 20 characters, without quotes. If nothing sensible can be predicted, return null.",
+  "prompt_with_schema": "You predict the next message the user is about to send in this chat. Read the conversation and reply with ONE short, natural message the user is most likely to type next, in the same language as the user, at most 20 characters, without quotes. If nothing sensible can be predicted, return null.\n\nReturn only JSON matching this schema: {\"type\":\"object\",\"properties\":{\"suggestion\":{\"type\":[\"string\",\"null\"]}},\"required\":[\"suggestion\"],\"additionalProperties\":false}.",
+  "prompt_version": "codexs-1",
+  "prediction_model": "",
+  "prediction_reasoning_effort": "low"
+}

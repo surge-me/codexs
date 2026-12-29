@@ -1,0 +1,27 @@
+{
+  "next_id": 3,
+  "runs": [
+    {
+      "automation_id": "a1",
+      "chat_ref": null,
+      "created_at": "2026-12-25T17:34:54.251Z",
+      "id": "run_0001",
+      "is_unread": false,
+      "started_at": "2026-12-25T17:34:54.251Z",
+      "status": "completed",
+      "summary": null,
+      "updated_at": "2026-12-25T17:34:54.251Z"
+    },
+    {
+      "automation_id": "a1",
+      "chat_ref": null,
+      "created_at": "2026-12-25T17:38:18.152Z",
+      "id": "run_0002",
+      "is_unread": false,
+      "started_at": "2026-12-25T17:38:18.152Z",
+      "status": "completed",
+      "summary": null,
+      "updated_at": "2026-12-25T17:38:18.152Z"
+    }
+  ]
+}

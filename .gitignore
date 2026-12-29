@@ -1,0 +1,10 @@
+/target/
+/logs/
+/work/
+/run/
+*.bak-*
+*.log
+*.pid
+__pycache__/
+*.py[cod]
+/data/certs/*.key
