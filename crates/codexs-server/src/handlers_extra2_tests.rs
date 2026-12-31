@@ -522,7 +522,7 @@ async fn voices_selected_uses_voice_name_setting() {
 }
 
 #[tokio::test]
-async fn aura_site_status_returns_feature_status() {
+async fn aura_site_status_returns_allow_flags() {
     let (_dir, cfg, runtime) = setup("site-status", "{}");
     let doc = call(
         "aura_site_status",
@@ -536,7 +536,7 @@ async fn aura_site_status_returns_feature_status() {
     .await;
     assert_eq!(
         doc,
-        json!({"feature_status": {"agent": true, "page_content": true}})
+        json!({"feature_status": {"agent": false, "page_content": false}})
     );
 }
 

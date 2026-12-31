@@ -6,7 +6,7 @@
 
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078D6?logo=windows11&logoColor=white)](#下载)
 [![Rust 2024](https://img.shields.io/badge/Rust-2024-DEA584?logo=rust&logoColor=black)](Cargo.toml)
-[![Version](https://img.shields.io/badge/version-0.1.0-blue)](#项目状态)
+[![Version](https://img.shields.io/badge/version-0.1.1-blue)](#项目状态)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 [下载 Windows 版](#下载) · [30 秒看它能做什么](#30-秒看它能做什么) · [为什么会有这个项目](#为什么会有这个项目) · [工作原理](#工作原理) · [安全边界](#安全与边界) · [English](README.en.md)
@@ -182,7 +182,7 @@ codexs doctor
 
 ## 项目状态
 
-`v0.1.0`，早期开发阶段。当前面向 Windows x64；配置格式、接口与命令行行为可能继续调整。
+`v0.1.1`，早期开发阶段。当前面向 Windows x64；配置格式、接口与命令行行为可能继续调整。
 
 ## 许可证
 

@@ -556,9 +556,11 @@ pub fn settings_voices(ctx: &HandlerCtx<'_>) -> Result<HandlerResponse, HandlerE
 
 // ---- 站点状态（/backend-api/aura/site_status）----
 
-/// `GET /backend-api/aura/site_status`：浏览器服务读取 `feature_status.{agent,page_content}`。
+/// `GET /backend-api/aura/site_status`：`feature_status.{agent,page_content}` 是阻止位。
+///
+/// 浏览器服务把 `true` 解释为“阻止”，因此两个字段都必须返回 `false` 才允许访问。
 pub fn aura_site_status() -> HandlerResponse {
     HandlerResponse::json(&json!({
-        "feature_status": {"agent": true, "page_content": true}
+        "feature_status": {"agent": false, "page_content": false}
     }))
 }

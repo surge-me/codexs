@@ -110,7 +110,7 @@ UTF-8 与 GBK 都失败时返回 400 `codexs.handler_error` 并记日志（不�
 | `profiles_me` | `/backend-api/profiles/me`、`/profiles/me/page` |
 | `billing_info` | `/backend-api/payments/billing_info` |
 | `aura_identity` | `/backend-api/aura/identity` |
-| `aura_site_status` | `/backend-api/aura/site_status`（`{"feature_status":{"agent":true,"page_content":true}}`） |
+| `aura_site_status` | `/backend-api/aura/site_status`（`{"feature_status":{"agent":false,"page_content":false}}`；两字段是阻止位，`true` 会触发 `site_status_blocked`） |
 | `wham_usage` | `/backend-api/wham/usage`（窗口取自 `PlanCatalog`；query `source=skydive` 时响应增加与 `rate_limit` 同值的 `skydive_rate_limit`，其它 query 不变） |
 | `wham_models` | `/backend-api/codex/wham/models`、`/backend-api/wham/models`（读 Magpie 上游） |
 | `models_catalog` | `/backend-api/models`、`/backend-api/models/`、`/backend-api/tpp/models`、`/backend-api/tpp/models/`（读 Magpie 上游；TASK-236 补 models 尾斜杠变体） |
