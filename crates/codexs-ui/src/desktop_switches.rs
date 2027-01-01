@@ -5,6 +5,7 @@
 use egui::Ui;
 
 use crate::actions::CodexForm;
+use crate::codex_switch_save::{CodexSwitchChange, CodexSwitchSection};
 use crate::ff_ui;
 use crate::theme::{self, Theme};
 
@@ -477,10 +478,15 @@ const RELATED_CATEGORIES: [(&str, &[&str]); 3] = [
 ];
 
 /// 渲染「桌面端设置开关（[desktop]）」卡片：相关键按主题分组展示，其余收进折叠区。
-pub(crate) fn show_desktop_switches(ui: &mut Ui, theme: &Theme, form: &mut CodexForm, busy: bool) {
+pub(crate) fn show_desktop_switches(
+    ui: &mut Ui,
+    theme: &Theme,
+    form: &mut CodexForm,
+    busy: bool,
+) -> Option<CodexSwitchChange> {
     let badge = format!("{} 项", DESKTOP_SWITCHES.len());
-    let card_tip =
-        "这些开关写在 config.toml 的 [desktop] 段；改完点『保存配置』写入文件，重启 Codex 生效";
+    let card_tip = "这些开关写在 config.toml 的 [desktop] 段；切换后立即写入文件，重启 Codex 生效";
+    let mut change = None;
     ff_ui::card_tip(
         ui,
         theme,
@@ -495,7 +501,9 @@ pub(crate) fn show_desktop_switches(ui: &mut Ui, theme: &Theme, form: &mut Codex
                     let Some(sw) = DESKTOP_SWITCHES.iter().find(|sw| sw.key == *key) else {
                         continue;
                     };
-                    desktop_switch_row(ui, theme, form, sw, busy);
+                    if let Some(changed) = desktop_switch_row(ui, theme, form, sw, busy) {
+                        change = Some(changed);
+                    }
                 }
             }
             let others: Vec<&DesktopSwitch> =
@@ -503,11 +511,14 @@ pub(crate) fn show_desktop_switches(ui: &mut Ui, theme: &Theme, form: &mut Codex
             let title = format!("全部桌面开关（{} 项）", others.len());
             theme::collapsing(ui, theme, "desktop-others", &title, |ui| {
                 for sw in others {
-                    desktop_switch_row(ui, theme, form, sw, busy);
+                    if let Some(changed) = desktop_switch_row(ui, theme, form, sw, busy) {
+                        change = Some(changed);
+                    }
                 }
             });
         },
     );
+    change
 }
 
 fn on_off(value: bool) -> &'static str {
@@ -532,7 +543,7 @@ fn desktop_switch_row(
     form: &mut CodexForm,
     sw: &DesktopSwitch,
     busy: bool,
-) {
+) -> Option<CodexSwitchChange> {
     let configured = form
         .desktop
         .iter()
@@ -542,7 +553,7 @@ fn desktop_switch_row(
     let desc = desktop_switch_desc(sw, configured);
     let hint = format!("[desktop] · {}", sw.key);
     let tip_text = format!(
-        "{}：{}；修改后点「保存配置」才会写入文件，重启 Codex 生效",
+        "{}：{}；切换后立即写入文件，重启 Codex 生效",
         sw.label, desc
     );
     let mut value = current;
@@ -573,7 +584,15 @@ fn desktop_switch_row(
             Some((_, enabled)) => *enabled = value,
             None => form.desktop.push((sw.key.to_string(), value)),
         }
+        return Some(CodexSwitchChange {
+            section: CodexSwitchSection::Desktop,
+            key: sw.key.to_string(),
+            value,
+            label: sw.label.to_string(),
+            previous: configured,
+        });
     }
+    None
 }
 
 #[cfg(test)]

@@ -1,4 +1,5 @@
-//! 残留后端清理：界面启动/退出时停掉上次遗留的 `codexs-server` 进程与 pid 文件。
+//! 残留后端清理：界面启动/退出时停掉上次遗留的 `codexs-server` 进程与 pid 文件，
+//! 并清理占用配置监听地址的旧 Python 假后端（仅限命令行明确指向 `local-init` 的已知脚本）。
 //!
 //! 判定顺序：常规停服（admin `/shutdown` → 等 `/health` 不可达）→ 等候选进程自己收尾（≤2 秒）→
 //! pid 文件兜底（仅当该 pid 仍是 `codexs-server` 映像才终止，防 pid 复用误杀）→
@@ -46,7 +47,127 @@ impl CleanupReport {
 
 /// 清理上次运行遗留的后端：停服 + 清扫残留进程 + 删除残留 pid 文件。
 pub fn cleanup_leftovers(config_path: &Path, cfg: &CodexsConfig) -> CtlResult<CleanupReport> {
-    cleanup_leftovers_with(config_path, cfg, list_server_pids, pid_is_server)
+    let mut report = cleanup_leftovers_with(config_path, cfg, list_server_pids, pid_is_server)?;
+    for pid in cleanup_legacy_port_blockers(cfg)? {
+        if !report.killed.contains(&pid) {
+            report.killed.push(pid);
+        }
+    }
+    Ok(report)
+}
+
+/// 停掉占用配置监听地址的旧 Python 假后端；只认命令行里明确出现
+/// `local-init\\local_backend.py` 或 `local-init\\ab_server.py` 的进程，避免误杀其它 Python。
+#[cfg(windows)]
+fn cleanup_legacy_port_blockers(cfg: &CodexsConfig) -> CtlResult<Vec<u32>> {
+    let targets = [cfg.chatgpt_addr()?, cfg.ab_addr()?, cfg.admin_addr()?];
+    let output = hidden_command("netstat")
+        .args(["-ano", "-p", "tcp"])
+        .output()
+        .map_err(|e| CtlError::failed(format!("执行 netstat 失败：{e}")))?;
+    if !output.status.success() {
+        return Err(CtlError::failed(format!(
+            "netstat 退出码 {:?}：{}",
+            output.status.code(),
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    let listeners = parse_netstat_listeners(&String::from_utf8_lossy(&output.stdout));
+    let me = std::process::id();
+    let mut candidates = Vec::new();
+    for (local, pid) in listeners {
+        if pid == me || candidates.contains(&pid) || !listener_conflicts(&local, &targets) {
+            continue;
+        }
+        let Some(command_line) = process_command_line(pid)? else {
+            continue;
+        };
+        if is_legacy_fake_backend_cmdline(&command_line) {
+            candidates.push(pid);
+        }
+    }
+    let mut killed = Vec::new();
+    for pid in candidates {
+        if kill_if_alive(pid)? {
+            killed.push(pid);
+        }
+    }
+    if !killed.is_empty() {
+        wait_pids_gone(&killed, Duration::from_secs(3))?;
+    }
+    Ok(killed)
+}
+
+#[cfg(not(windows))]
+fn cleanup_legacy_port_blockers(_cfg: &CodexsConfig) -> CtlResult<Vec<u32>> {
+    Ok(Vec::new())
+}
+
+#[cfg(windows)]
+fn process_command_line(pid: u32) -> CtlResult<Option<String>> {
+    const SCRIPT: &str = "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $p = Get-CimInstance Win32_Process -Filter \"ProcessId=$env:CODEXS_PID\" -ErrorAction SilentlyContinue; if ($p -and $p.CommandLine) { Write-Output $p.CommandLine }";
+    let output = hidden_command("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
+        .env("CODEXS_PID", pid.to_string())
+        .output()
+        .map_err(|e| CtlError::failed(format!("查询 PID {pid} 命令行失败：{e}")))?;
+    if !output.status.success() {
+        return Err(CtlError::failed(format!(
+            "查询 PID {pid} 命令行退出码 {:?}：{}",
+            output.status.code(),
+            String::from_utf8_lossy(&output.stderr).trim()
+        )));
+    }
+    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    Ok((!text.is_empty()).then_some(text))
+}
+
+#[cfg(any(windows, test))]
+fn parse_netstat_listeners(text: &str) -> Vec<(String, u32)> {
+    let mut rows = Vec::new();
+    for line in text.lines() {
+        let cols: Vec<&str> = line.split_whitespace().collect();
+        if cols.len() < 5 || !cols[0].eq_ignore_ascii_case("TCP") {
+            continue;
+        }
+        let foreign = cols[2];
+        if foreign != "0.0.0.0:0" && foreign != "[::]:0" {
+            continue;
+        }
+        let Ok(pid) = cols[cols.len() - 1].parse::<u32>() else {
+            continue;
+        };
+        if pid != 0 {
+            rows.push((cols[1].to_string(), pid));
+        }
+    }
+    rows
+}
+
+#[cfg(any(windows, test))]
+fn listener_conflicts(local: &str, targets: &[std::net::SocketAddr]) -> bool {
+    let Some((host, port_text)) = local.rsplit_once(':') else {
+        return false;
+    };
+    let Ok(port) = port_text.parse::<u16>() else {
+        return false;
+    };
+    let host = host.trim_matches(|c| c == '[' || c == ']');
+    targets.iter().any(|target| {
+        target.port() == port
+            && (target.ip().is_unspecified()
+                || host == target.ip().to_string()
+                || host == "0.0.0.0"
+                || host == "::")
+    })
+}
+
+#[cfg(any(windows, test))]
+fn is_legacy_fake_backend_cmdline(command_line: &str) -> bool {
+    let normalized = command_line.replace('/', "\\").to_ascii_lowercase();
+    normalized.contains("python")
+        && (normalized.contains("local-init\\local_backend.py")
+            || normalized.contains("local-init\\ab_server.py"))
 }
 
 fn cleanup_leftovers_with(

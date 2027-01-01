@@ -4,6 +4,7 @@ use egui::{ComboBox, Label, RichText, Ui};
 
 use crate::actions;
 use crate::app::{App, TaskMessage};
+use crate::codex_switch_save::{CodexSwitchChange, CodexSwitchSection};
 use crate::desktop_switches::show_desktop_switches;
 use crate::feature_labels::KNOWN_FEATURE_KEYS;
 use crate::ff_ui;
@@ -15,6 +16,8 @@ impl App {
     pub(crate) fn show_codex(&mut self, ui: &mut Ui) {
         let theme = self.theme.clone();
         let busy = self.busy.is_some();
+        let ctx = ui.ctx().clone();
+        let mut switch_change: Option<CodexSwitchChange> = None;
         let path_text = actions::display_path(&actions::codex_config_path(&self.cfg));
         let path_tip = format!("Codex 配置文件完整路径：{path_text}");
 
@@ -91,7 +94,9 @@ impl App {
                     }
                 });
 
-                show_desktop_switches(ui, &theme, form, busy);
+                if let Some(change) = show_desktop_switches(ui, &theme, form, busy) {
+                    switch_change = Some(change);
+                }
 
                 let feature_badge = format!("{} 项", form.features.len());
                 ff_ui::card(
@@ -131,14 +136,14 @@ impl App {
                             let hint_opt = (!hint.is_empty()).then_some(hint.as_str());
                             let switch_tip = match known {
                                 Some(_) => format!(
-                                    "开启/关闭“{label}”：{desc}；修改后点「保存配置」才会写入文件"
+                                    "开启/关闭“{label}”：{desc}；切换后立即写入文件，重启 Codex 生效"
                                 ),
                                 None => format!(
-                                    "开启/关闭 {label}：config.toml [features] 里的开关；修改后点「保存配置」才会写入文件"
+                                    "开启/关闭 {label}：config.toml [features] 里的开关；切换后立即写入文件，重启 Codex 生效"
                                 ),
                             };
                             let base_tip = format!(
-                                "{label}：{desc}；右侧开关修改后点「保存配置」才会写入文件"
+                                "{label}：{desc}；右侧开关切换后立即写入文件，重启 Codex 生效"
                             );
                             let left_tip = theme::compose_row_tip(&base_tip, hint_opt, "");
                             let delete_tip = format!(
@@ -158,6 +163,7 @@ impl App {
                                     )
                                 },
                                 |ui| {
+                                    let before = *enabled;
                                     let resp = ui
                                         .add_enabled_ui(!busy, |ui| {
                                             theme::toggle_switch_salted(
@@ -168,7 +174,17 @@ impl App {
                                             )
                                         })
                                         .inner;
+                                    let changed = resp.changed();
                                     theme::tip(resp, &theme, &switch_tip);
+                                    if changed {
+                                        switch_change = Some(CodexSwitchChange {
+                                            section: CodexSwitchSection::Feature,
+                                            key: name_text.clone(),
+                                            value: !before,
+                                            label: label.clone(),
+                                            previous: Some(before),
+                                        });
+                                    }
                                     let del = ui
                                         .add_enabled_ui(!busy, |ui| {
                                             theme::button(
@@ -216,7 +232,7 @@ impl App {
                             let label = plugin_label(name);
                             let hint = name.clone();
                             let plugin_tip = format!(
-                                "开启/关闭插件“{label}”（{hint}）；修改后点「保存配置」才会写入文件"
+                                "开启/关闭插件“{label}”（{hint}）；切换后立即写入文件，重启 Codex 生效"
                             );
                             theme::row_tip(
                                 ui,
@@ -227,6 +243,7 @@ impl App {
                                 &plugin_tip,
                                 64.0,
                                 |ui| {
+                                    let before = *enabled;
                                     let resp = ui
                                         .add_enabled_ui(!busy, |ui| {
                                             theme::toggle_switch_salted(
@@ -237,13 +254,26 @@ impl App {
                                             )
                                         })
                                         .inner;
+                                    let changed = resp.changed();
                                     theme::tip(resp, &theme, &plugin_tip);
+                                    if changed {
+                                        switch_change = Some(CodexSwitchChange {
+                                            section: CodexSwitchSection::Plugin,
+                                            key: hint.clone(),
+                                            value: !before,
+                                            label: label.clone(),
+                                            previous: Some(before),
+                                        });
+                                    }
                                 },
                             );
                         }
                     },
                 );
             }
+        }
+        if let Some(change) = switch_change {
+            self.save_codex_switch(&ctx, change);
         }
     }
 

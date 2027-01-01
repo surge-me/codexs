@@ -12,6 +12,10 @@ use crate::error::{CodexsError, Result};
 use crate::paths;
 use crate::upstream_config::UpstreamConfig;
 
+#[cfg(test)]
+#[path = "config_test_support.rs"]
+mod config_test_support;
+
 /// `%APPDATA%\Codexs` 目录（取自环境变量，不写死用户名）；环境变量缺失或为空返回 `None`。
 pub fn appdata_codexs_dir() -> Option<PathBuf> {
     std::env::var_os("APPDATA")
@@ -58,7 +62,7 @@ fn pointer_target(pointer: &Path) -> Option<PathBuf> {
     Some(PathBuf::from(line))
 }
 
-/// 按优先级拼出候选路径：旧候选在前，新增的 APPDATA / LOCALAPPDATA / 指针 / exe 同级在后。
+/// 按优先级拼出候选路径：显式环境变量之后优先使用用户持久化的指针，再回退到便携位置。
 fn candidate_paths(env: &DiscoveryEnv) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut push = |path: PathBuf| {
@@ -68,6 +72,11 @@ fn candidate_paths(env: &DiscoveryEnv) -> Vec<PathBuf> {
     };
     if let Some(path) = &env.config_env {
         push(path.clone());
+    }
+    if let Some(appdata) = &env.appdata {
+        if let Some(target) = pointer_target(&appdata.join("Codexs").join("config-path.txt")) {
+            push(target);
+        }
     }
     if let Some(cwd) = &env.cwd {
         push(cwd.join("config").join("codexs.toml"));
@@ -85,11 +94,6 @@ fn candidate_paths(env: &DiscoveryEnv) -> Vec<PathBuf> {
     }
     if let Some(local) = &env.localappdata {
         push(local.join("Codexs").join("config").join("codexs.toml"));
-    }
-    if let Some(appdata) = &env.appdata {
-        if let Some(target) = pointer_target(&appdata.join("Codexs").join("config-path.txt")) {
-            push(target);
-        }
     }
     if let Some(exe) = &env.exe {
         if let Some(dir) = exe.parent() {
@@ -218,9 +222,9 @@ impl CodexsConfig {
         Ok(cfg)
     }
 
-    /// 查找配置：显式参数 → 环境变量 `CODEXS_CONFIG` → 当前目录 `config/codexs.toml`
-    /// → 可执行文件目录/上级目录 `config/codexs.toml` → `%APPDATA%\Codexs\config\codexs.toml`
-    /// → `%LOCALAPPDATA%\Codexs\config\codexs.toml` → `%APPDATA%\Codexs\config-path.txt` 指向的路径
+    /// 查找配置：显式参数 → 环境变量 `CODEXS_CONFIG` → `%APPDATA%\Codexs\config-path.txt`
+    /// 指向的路径 → 当前目录 `config/codexs.toml` → 可执行文件目录/上级目录 `config/codexs.toml`
+    /// → `%APPDATA%\Codexs\config\codexs.toml` → `%LOCALAPPDATA%\Codexs\config\codexs.toml`
     /// → 可执行文件同目录 `codexs.toml`。
     pub fn discover(explicit: Option<&Path>) -> Result<(PathBuf, Self)> {
         Self::discover_in(&DiscoveryEnv::from_process(), explicit)
@@ -237,6 +241,21 @@ impl CodexsConfig {
             }
             let cfg = CodexsConfig::load(p)?;
             return Ok((p.to_path_buf(), cfg));
+        }
+        let env_override_exists = env.config_env.as_ref().is_some_and(|path| path.is_file());
+        if !env_override_exists {
+            if let Some(appdata) = &env.appdata {
+                let pointer = appdata.join("Codexs").join("config-path.txt");
+                if let Some(target) = pointer_target(&pointer) {
+                    if !target.is_file() {
+                        return Err(CodexsError::Config(format!(
+                            "配置指针指向的文件不存在：{}（来自 {}）；请重新选择配置，或设置 CODEXS_CONFIG / --config 覆盖",
+                            target.display(),
+                            pointer.display()
+                        )));
+                    }
+                }
+            }
         }
         let mut tried: Vec<PathBuf> = Vec::new();
         for c in candidate_paths(env) {
@@ -361,80 +380,7 @@ mod tests {
     use super::*;
     use std::fs;
 
-    struct TempDir(PathBuf);
-
-    impl TempDir {
-        fn new(tag: &str) -> Self {
-            let nanos = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos();
-            let pid = std::process::id();
-            let dir = std::env::temp_dir().join(format!("codexs-core-config-{tag}-{pid}-{nanos}"));
-            fs::create_dir_all(&dir).unwrap();
-            TempDir(dir)
-        }
-
-        fn path(&self) -> &Path {
-            &self.0
-        }
-    }
-
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
-
-    const VALID_TOML: &str = r#"
-[server]
-chatgpt_listen = "127.0.0.2:443"
-ab_listen = "127.0.0.1:443"
-admin_listen = "127.0.0.1:8787"
-
-[server.tls]
-ca_cert = "certs/ca.crt"
-ca_key = "certs/ca.key"
-chatgpt_cert = "certs/backend.crt"
-chatgpt_key = "certs/backend.key"
-ab_cert = "certs/server.crt"
-ab_key = "certs/server.key"
-chatgpt_san = ["chatgpt.com", "*.chatgpt.com"]
-ab_san = ["ab.chatgpt.com"]
-validity_days = 3650
-
-[data]
-dir = "data"
-account = "fake_account.json"
-user_settings = "fake_user_settings.json"
-services = "fake_services.json"
-statsig_snapshot = "ab_initialize.json"
-
-[routes]
-manifest = "config/routes.toml"
-responses_dir = "config/responses"
-
-[plans]
-catalog = "config/plans.toml"
-
-[unmodeled]
-mode = "error"
-status = 404
-
-[log]
-file = "logs/server.jsonl"
-level = "info"
-
-[client]
-codex_home = "codex-home"
-hosts_file = "etc/hosts"
-"#;
-
-    fn write_config(dir: &TempDir, text: &str) -> PathBuf {
-        let path = dir.path().join("codexs.toml");
-        fs::write(&path, text).unwrap();
-        path
-    }
+    use super::config_test_support::{TempDir, VALID_TOML, write_config};
 
     #[test]
     fn load_resolves_relative_paths() {
@@ -684,6 +630,7 @@ hosts_file = "etc/hosts"
         );
         let candidates = candidate_paths(&env);
         let expected = vec![
+            target.clone(),
             dir.path().join("cwd").join("config").join("codexs.toml"),
             dir.path().join("exe").join("config").join("codexs.toml"),
             dir.path().join("config").join("codexs.toml"),
@@ -697,7 +644,6 @@ hosts_file = "etc/hosts"
                 .join("Codexs")
                 .join("config")
                 .join("codexs.toml"),
-            target.clone(),
             dir.path().join("exe").join("codexs.toml"),
         ];
         assert_eq!(candidates, expected);
@@ -737,11 +683,19 @@ hosts_file = "etc/hosts"
     }
 
     #[test]
-    fn discover_in_uses_pointer_when_no_config_candidate_exists() {
+    fn discover_in_prefers_persisted_pointer_over_portable_copy() {
         let dir = TempDir::new("discover-pointer");
         let env = injected_env(dir.path());
         let target = write_at(
             &dir.path().join("elsewhere").join("codexs.toml"),
+            VALID_TOML,
+        );
+        write_at(
+            &dir.path().join("cwd").join("config").join("codexs.toml"),
+            VALID_TOML,
+        );
+        write_at(
+            &dir.path().join("exe").join("config").join("codexs.toml"),
             VALID_TOML,
         );
         let pointer = dir
@@ -765,10 +719,14 @@ hosts_file = "etc/hosts"
     }
 
     #[test]
-    fn discover_in_skips_missing_pointer_target_and_lists_it_in_error() {
+    fn discover_in_rejects_missing_pointer_target_instead_of_switching_root() {
         let dir = TempDir::new("discover-pointer-missing");
         let env = injected_env(dir.path());
         let missing = dir.path().join("gone").join("codexs.toml");
+        write_at(
+            &dir.path().join("cwd").join("config").join("codexs.toml"),
+            VALID_TOML,
+        );
         write_at(
             &dir.path()
                 .join("appdata")
@@ -778,7 +736,10 @@ hosts_file = "etc/hosts"
         );
         let err = CodexsConfig::discover_in(&env, None).unwrap_err();
         let msg = err.to_string();
-        assert!(msg.contains("找不到配置文件"), "unexpected message: {msg}");
+        assert!(
+            msg.contains("配置指针指向的文件不存在"),
+            "unexpected message: {msg}"
+        );
         assert!(
             msg.contains(&missing.display().to_string()),
             "missing pointer target not listed: {msg}"

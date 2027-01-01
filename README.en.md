@@ -6,7 +6,7 @@
 
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078D6?logo=windows11&logoColor=white)](#download)
 [![Rust 2024](https://img.shields.io/badge/Rust-2024-DEA584?logo=rust&logoColor=black)](Cargo.toml)
-[![Version](https://img.shields.io/badge/version-0.1.1-blue)](#project-status)
+[![Version](https://img.shields.io/badge/version-0.1.2-blue)](#project-status)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 [Download for Windows](#download) · [What it does in 30 seconds](#what-it-does-in-30-seconds) · [Why this exists](#why-this-exists) · [How it works](#how-it-works) · [Safety & boundaries](#safety--boundaries) · [简体中文](README.md)
@@ -182,7 +182,7 @@ See [`docs/guides/quickstart.md`](docs/guides/quickstart.md) for the full comman
 
 ## Project status
 
-`v0.1.1`, early development. Windows x64 only for now; config format, interfaces and CLI behavior may still change.
+`v0.1.2`, early development. Windows x64 only for now; config format, interfaces and CLI behavior may still change.
 
 ## License
 

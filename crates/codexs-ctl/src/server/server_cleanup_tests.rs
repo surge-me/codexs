@@ -297,3 +297,60 @@ fn cleanup_kills_listed_orphan_processes() {
         "已退出的 pid 不应再报告已终止"
     );
 }
+
+#[test]
+fn parse_netstat_listeners_keeps_only_tcp_listening_rows() {
+    let sample = "活动连接\n\
+  协议  本地地址          外部地址        状态           PID\n\
+  TCP    127.0.0.2:443          0.0.0.0:0              LISTENING       26796\n\
+  TCP    127.0.0.1:443          0.0.0.0:0              LISTENING       17248\n\
+  TCP    127.0.0.1:8787         0.0.0.0:0              LISTENING       1234\n\
+  TCP    127.0.0.1:60000        127.0.0.1:443          ESTABLISHED     9999\n\
+  UDP    127.0.0.1:5353         *:*                                    4321\n";
+    assert_eq!(
+        parse_netstat_listeners(sample),
+        vec![
+            ("127.0.0.2:443".to_string(), 26796),
+            ("127.0.0.1:443".to_string(), 17248),
+            ("127.0.0.1:8787".to_string(), 1234),
+        ]
+    );
+}
+
+#[test]
+fn listener_conflicts_matches_configured_and_wildcard_addresses() {
+    let targets = [
+        "127.0.0.2:443".parse::<SocketAddr>().unwrap(),
+        "127.0.0.1:8787".parse::<SocketAddr>().unwrap(),
+    ];
+    assert!(listener_conflicts("127.0.0.2:443", &targets));
+    assert!(listener_conflicts("0.0.0.0:443", &targets));
+    assert!(listener_conflicts("127.0.0.1:8787", &targets));
+    assert!(!listener_conflicts("127.0.0.3:443", &targets));
+    assert!(!listener_conflicts("127.0.0.1:9999", &targets));
+}
+
+#[test]
+fn legacy_fake_backend_command_line_detection_is_narrow() {
+    let windows_cmd = format!(
+        "\"{}\" {}",
+        Path::new("runtime").join("python.exe").display(),
+        Path::new("legacy")
+            .join("local-init")
+            .join("local_backend.py")
+            .display()
+    );
+    assert!(is_legacy_fake_backend_cmdline(&windows_cmd));
+    assert!(is_legacy_fake_backend_cmdline(
+        "python.exe legacy/local-init/ab_server.py"
+    ));
+    assert!(!is_legacy_fake_backend_cmdline(
+        "python.exe legacy/local-init/other.py"
+    ));
+    assert!(!is_legacy_fake_backend_cmdline(
+        "python.exe other/local_backend.py"
+    ));
+    assert!(!is_legacy_fake_backend_cmdline(
+        "python.exe -m http.server 443"
+    ));
+}

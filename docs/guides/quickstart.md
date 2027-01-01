@@ -96,7 +96,8 @@ bash scripts/cargo.sh build --release -p codexs-ui
   +「高级：全部开关」（其余 1410 条按编号）。
 - 客户端配置页：`[desktop]` 桌面端设置开关（60 个布尔开关，相关的 13 个按 3 类排在前，含输入框预测 `composer-predictions-enabled`，其余收进折叠区；
   每行说明显示实际状态：「当前：config.toml 未设置，用默认值（开/关）」或「当前：config.toml 已设置（开/关）」）
-  + `[features]` 功能开关（91 条中文名、198 个已知键，可添加 / 删除）。
+  + `[features]` 功能开关（91 条中文名、198 个已知键，可添加 / 删除）。这些开关点击后立即只写被点的那个键并先备份，不依赖再点「保存配置」；
+  同一表单里尚未保存的文本编辑不会被顺带写入。用户设置页的布尔项采用同样的点击即保存行为。
 - 「模型与接口」页的「Codex 各服务的模型接口」各服务默认收起、点开编辑（已填接口地址的标题带「 · 已配置」）；每个服务块内有一行「改用其他家的接口」开关——
   关 = Codex 原生（不转发，由 Codexs 本地处理：听写转写返回空文字，其余返回 503），开 = 把这类请求交给下面填写的 OpenAI 兼容接口；各服务与主模型开关互不影响
   （例如主模型用原生、输入框预测改用其他家可以同时成立）；「默认模型」区的主模型开关名为「主模型：Codex 原生模型（默认）」，只影响主模型（对话 / 代码审查）；
@@ -133,12 +134,16 @@ bash scripts/cargo.sh build --release -p codexs-ui
   `run/server.pid`）再自动启动后端，完成后横幅提示；退出前（托盘「退出」，或托盘创建失败时关闭窗口退出）自动停掉后端，失败弹窗提示。
   `--smoke-render` 与 `CODEXS_UI_DIAG` 不接管后端。
 - 开发排查可用 `CODEXS_UI_DIAG=1`（或 `cycle`）打印启动耗时、各页 `ui()` 均值与切页阻塞耗时。
-- 双击/快捷方式启动：不带参数也可运行，配置按顺序自动发现：`CODEXS_CONFIG` → 当前目录 `config/codexs.toml`
-  → exe 同级/上级 `config/codexs.toml` → `%APPDATA%\Codexs\config\codexs.toml` → `%LOCALAPPDATA%\Codexs\config\codexs.toml`
-  → `%APPDATA%\Codexs\config-path.txt` 指向的路径 → exe 同目录 `codexs.toml`。把 `codexs.toml` 放在 exe 旁边即可双击；
-  快捷方式建议把「起始位置」设为项目根。
+- 双击/快捷方式启动：不带参数也可运行，配置按顺序自动发现：`CODEXS_CONFIG` → `%APPDATA%\Codexs\config-path.txt`
+  指向的路径 → 当前目录 `config/codexs.toml` → exe 同级/上级 `config/codexs.toml`
+  → `%APPDATA%\Codexs\config\codexs.toml` → `%LOCALAPPDATA%\Codexs\config\codexs.toml`
+  → exe 同目录 `codexs.toml`。用户选过的配置指针优先，避免便携副本或快捷方式工作目录让数据根漂移；
+  需要临时切换配置时使用 `CODEXS_CONFIG` 或 `--config`。尚未设置指针时，把 `codexs.toml` 放在 exe 旁边即可双击；
+  已有有效指针时，无参数双击会继续使用指针指向的配置，而不是便携副本自带的配置；指针文件存在但目标失效时会要求重新选择，
+  不会静默回退到另一套数据根。
 - 首次启动找不到配置时弹出文件选择框（`rfd` 原生对话框）：选中 `codexs.toml` 后把路径写入 `%APPDATA%\Codexs\config-path.txt`，
   以后双击直接可用；取消会弹出提示框并退出码 2。`--config PATH` 显式指定时不弹窗、不写指针；`--smoke-render` 不弹窗。
+  已写入的指针优先于 cwd/exe 旁的便携副本，避免换一个快捷方式或解压目录后切到另一套 `data/` 而看起来所有开关都回到默认。
 - 托盘与关闭：启动后显示系统托盘图标（右键菜单：显示主窗口 / 小窗 / 启动后端 / 停止后端 / 重载配置 / 退出；左键单击托盘 = 显示主窗口）。
   关闭主窗口只是隐藏到托盘，只有托盘「退出」才真正退出；托盘创建失败时关闭窗口直接退出。托盘动作复用 `codexs_ctl::server::cmd_server`。
 - 小窗模式：侧栏底部状态行右侧的「小窗」按钮或托盘「小窗」切换为约 380×240 的置顶小窗（显示运行/停止、PID、路由数、管理地址，

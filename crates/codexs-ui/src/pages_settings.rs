@@ -5,6 +5,7 @@ use egui::{ComboBox, Label, Response, RichText, Ui, Vec2};
 use crate::actions::{self, SettingKind, SettingRow};
 use crate::app::{App, TaskMessage};
 use crate::pages::backup_text;
+use crate::setting_switch_save::SettingSwitchChange;
 use crate::theme::{self, ButtonKind, Theme};
 
 const SAVE_BUSY: &str = "保存设置";
@@ -192,7 +193,9 @@ impl App {
     pub(crate) fn show_settings(&mut self, ui: &mut Ui) {
         let theme = self.theme.clone();
         let ctx = ui.ctx().clone();
+        let busy = self.busy.is_some();
         let mut edited = false;
+        let mut switch_change: Option<SettingSwitchChange> = None;
         theme::section_header(ui, &theme, "偏好项", |_| ());
         if let Some(err) = self.settings_error.clone() {
             let desc = format!(
@@ -236,6 +239,7 @@ impl App {
                         let key = row.key.clone();
                         let is_pm = key == "default_password_manager";
                         let kind = &mut row.kind;
+                        let is_bool = matches!(&*kind, SettingKind::Bool(_));
                         let right_width = if is_pm {
                             280.0
                         } else if !matches!(kind, SettingKind::Bool(_)) {
@@ -243,9 +247,17 @@ impl App {
                         } else {
                             120.0
                         };
-                        let base_tip = format!("{name}：{desc}；修改后点「保存设置」才会写入文件");
+                        let base_tip = if is_bool {
+                            format!("{name}：{desc}；切换后立即写入文件并通知本地服务重载")
+                        } else {
+                            format!("{name}：{desc}；修改后点「保存设置」才会写入文件")
+                        };
                         let row_tip_text = theme::compose_row_tip(&base_tip, Some(&key), "");
-                        let control_tip = format!("修改“{name}”的值；点“保存设置”后才会写入文件");
+                        let control_tip = if is_bool {
+                            format!("切换“{name}”；立即写入文件并通知本地服务重载")
+                        } else {
+                            format!("修改“{name}”的值；点“保存设置”后才会写入文件")
+                        };
                         theme::row_custom(
                             ui,
                             &theme,
@@ -256,31 +268,54 @@ impl App {
                                 theme::tip(resp, &theme, &row_tip_text);
                             },
                             |ui| {
-                                let resp = if is_pm {
-                                    if let SettingKind::Text(raw) = kind {
-                                        let current = raw.trim().to_string();
-                                        let opts = password_manager_options(&current);
-                                        let sel = opts
-                                            .iter()
-                                            .find(|(v, _)| *v == current)
-                                            .map(|(_, l)| l.clone())
-                                            .unwrap_or_else(|| current.clone());
-                                        let salt = "setting-password-manager";
-                                        let before = raw.clone();
-                                        let resp = combo(ui, &theme, salt, &sel, &opts, raw, 270.0);
-                                        if *raw != before {
-                                            edited = true;
+                                let bool_before = match kind {
+                                    SettingKind::Bool(value) => Some(*value),
+                                    _ => None,
+                                };
+                                let resp = ui
+                                    .add_enabled_ui(!busy, |ui| {
+                                        if is_pm {
+                                            if let SettingKind::Text(raw) = kind {
+                                                let current = raw.trim().to_string();
+                                                let opts = password_manager_options(&current);
+                                                let sel = opts
+                                                    .iter()
+                                                    .find(|(v, _)| *v == current)
+                                                    .map(|(_, l)| l.clone())
+                                                    .unwrap_or_else(|| current.clone());
+                                                let salt = "setting-password-manager";
+                                                let before = raw.clone();
+                                                let resp = combo(
+                                                    ui, &theme, salt, &sel, &opts, raw, 270.0,
+                                                );
+                                                if *raw != before {
+                                                    edited = true;
+                                                }
+                                                resp
+                                            } else {
+                                                setting_control(ui, &theme, kind, &key)
+                                            }
+                                        } else {
+                                            setting_control(ui, &theme, kind, &key)
                                         }
-                                        resp
-                                    } else {
-                                        setting_control(ui, &theme, kind, &key)
-                                    }
-                                } else {
-                                    setting_control(ui, &theme, kind, &key)
+                                    })
+                                    .inner;
+                                let bool_after = match kind {
+                                    SettingKind::Bool(value) => Some(*value),
+                                    _ => None,
                                 };
                                 let resp = theme::tip(resp, &theme, &control_tip);
                                 if resp.changed() {
                                     edited = true;
+                                    if let (Some(previous), Some(value)) = (bool_before, bool_after)
+                                    {
+                                        switch_change = Some(SettingSwitchChange {
+                                            key: key.clone(),
+                                            label: name.to_string(),
+                                            value,
+                                            previous,
+                                        });
+                                    }
                                 }
                             },
                         );
@@ -299,10 +334,17 @@ impl App {
                             let row = &mut rows[index];
                             let key = row.key.clone();
                             let kind = &mut row.kind;
-                            let row_tip_text =
-                                format!("自定义偏好项 {key}：修改后点「保存设置」才会写入文件");
-                            let control_tip =
-                                format!("修改“{key}”的值；点“保存设置”后才会写入文件");
+                            let is_bool = matches!(&*kind, SettingKind::Bool(_));
+                            let row_tip_text = if is_bool {
+                                format!("自定义偏好项 {key}：切换后立即写入文件并通知本地服务重载")
+                            } else {
+                                format!("自定义偏好项 {key}：修改后点「保存设置」才会写入文件")
+                            };
+                            let control_tip = if is_bool {
+                                format!("切换“{key}”；立即写入文件并通知本地服务重载")
+                            } else {
+                                format!("修改“{key}”的值；点“保存设置”后才会写入文件")
+                            };
                             theme::row_custom(
                                 ui,
                                 &theme,
@@ -314,17 +356,43 @@ impl App {
                                     theme::tip(resp, &theme, &row_tip_text);
                                 },
                                 |ui| {
-                                    let btn =
-                                        theme::button(ui, &theme, "移除", ButtonKind::TextDanger);
-                                    let btn = theme::tip(btn, &theme, REMOVE_TIP);
-                                    if btn.clicked() {
-                                        remove = Some(index);
-                                    }
-                                    ui.add_space(12.0);
-                                    let resp = setting_control(ui, &theme, kind, &key);
+                                    let bool_before = match kind {
+                                        SettingKind::Bool(value) => Some(*value),
+                                        _ => None,
+                                    };
+                                    let resp = ui
+                                        .add_enabled_ui(!busy, |ui| {
+                                            let btn = theme::button(
+                                                ui,
+                                                &theme,
+                                                "移除",
+                                                ButtonKind::TextDanger,
+                                            );
+                                            let btn = theme::tip(btn, &theme, REMOVE_TIP);
+                                            if btn.clicked() {
+                                                remove = Some(index);
+                                            }
+                                            ui.add_space(12.0);
+                                            setting_control(ui, &theme, kind, &key)
+                                        })
+                                        .inner;
+                                    let bool_after = match kind {
+                                        SettingKind::Bool(value) => Some(*value),
+                                        _ => None,
+                                    };
                                     let resp = theme::tip(resp, &theme, &control_tip);
                                     if resp.changed() {
                                         edited = true;
+                                        if let (Some(previous), Some(value)) =
+                                            (bool_before, bool_after)
+                                        {
+                                            switch_change = Some(SettingSwitchChange {
+                                                key: key.clone(),
+                                                label: key.clone(),
+                                                value,
+                                                previous,
+                                            });
+                                        }
                                     }
                                 },
                             );
@@ -421,6 +489,9 @@ impl App {
 
         if edited {
             self.settings_dirty = true;
+        }
+        if let Some(change) = switch_change {
+            self.save_setting_switch(&ctx, change);
         }
         let path = actions::display_path(&self.cfg.data.user_settings);
         let hint = format!(
@@ -537,7 +608,7 @@ fn load_setting_rows_once(path: &std::path::Path) -> Result<(Vec<SettingRow>, St
 }
 
 /// 从设置文件原文解析行：解析规则与 `actions::load_setting_rows` 一致（顶层 JSON 对象，逐键 `setting_row_from_value`）。
-fn parse_setting_rows_from_text(text: &str) -> Result<Vec<SettingRow>, String> {
+pub(crate) fn parse_setting_rows_from_text(text: &str) -> Result<Vec<SettingRow>, String> {
     let value: serde_json::Value =
         serde_json::from_str(text).map_err(|e| format!("JSON 解析失败：{e}"))?;
     let map = value

@@ -391,7 +391,7 @@ pub type CtlResult<T> = Result<T, CtlError>;
 /// server 生命周期控制：start / stop / restart / status / reload。
 pub mod server {
     use std::path::{Path, PathBuf};
-    use std::process::{Command as ProcessCommand, Stdio};
+    use std::process::Command as ProcessCommand;
     use std::time::{Duration, Instant};
 
     use codexs_core::config::CodexsConfig;
@@ -404,6 +404,8 @@ pub mod server {
     #[path = "server_cleanup.rs"]
     mod cleanup;
     pub use cleanup::{CleanupReport, cleanup_leftovers};
+    #[path = "startup_log.rs"]
+    mod startup_log;
 
     pub fn cmd_server(config_path: &Path, cfg: &CodexsConfig, cmd: ServerCmd) -> CtlResult<u8> {
         match cmd {
@@ -485,7 +487,6 @@ pub mod server {
         }
         PathBuf::from(name)
     }
-
     fn server_start(config_path: &Path, cfg: &CodexsConfig) -> CtlResult<u8> {
         let admin_addr = cfg.admin_addr()?;
         let probe = AdminClient::with_timeout(admin_addr, Duration::from_secs(1));
@@ -498,9 +499,13 @@ pub mod server {
             }
             return Ok(0);
         }
+        cleanup_leftovers(config_path, cfg)?;
         let abs_config = absolutize(config_path);
         let exe = find_server_exe();
-        let pid = spawn_detached(&exe, &abs_config)?;
+        startup_log::validate(&exe, &abs_config)?;
+        startup_log::preflight(cfg)?;
+        startup_log::prepare(&abs_config)?;
+        let pid = startup_log::spawn_detached(&exe, &abs_config)?;
         if let Err(e) = write_pid_file(config_path, pid) {
             let _ = kill_pid(pid);
             return Err(e);
@@ -514,6 +519,10 @@ pub mod server {
                 println!("server 已启动：pid {pid}，config {}", abs_config.display());
                 return Ok(0);
             }
+            if matches!(process_alive(pid), Ok(false)) {
+                let _ = std::fs::remove_file(pid_file_path(&abs_config));
+                return Err(startup_log::exited_error(pid));
+            }
             if Instant::now() >= deadline {
                 let _ = kill_pid(pid);
                 let _ = std::fs::remove_file(pid_file_path(config_path));
@@ -522,51 +531,6 @@ pub mod server {
                 )));
             }
             std::thread::sleep(Duration::from_millis(250));
-        }
-    }
-
-    /// 分离启动 codexs-server，返回子进程 pid。
-    ///
-    /// Windows：直接 `Command::spawn` 会让子进程继承调用方所有可继承句柄（例如 `codexs ... | tail`
-    /// 的管道写端），调用方永远等不到 EOF 而挂住。改用 PowerShell `Start-Process`
-    /// （bInheritHandles=FALSE）启动；路径经环境变量传入，避免命令行拼接注入。
-    fn spawn_detached(exe: &Path, config: &Path) -> CtlResult<u32> {
-        #[cfg(windows)]
-        {
-            const SCRIPT: &str = "$p = Start-Process -FilePath $env:CODEXS_SPAWN_EXE -ArgumentList @('--config', $env:CODEXS_SPAWN_CONFIG) -WindowStyle Hidden -PassThru; Write-Output $p.Id";
-            let out = hidden_command("powershell")
-                .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
-                .env("CODEXS_SPAWN_EXE", exe)
-                .env("CODEXS_SPAWN_CONFIG", config)
-                .stdin(Stdio::null())
-                .output()
-                .map_err(|e| CtlError::failed(format!("调用 powershell 启动 server 失败：{e}")))?;
-            if !out.status.success() {
-                return Err(CtlError::failed(format!(
-                    "Start-Process 启动 {} 失败：{}",
-                    exe.display(),
-                    String::from_utf8_lossy(&out.stderr).trim()
-                )));
-            }
-            let text = String::from_utf8_lossy(&out.stdout);
-            text.split_whitespace()
-                .last()
-                .and_then(|s| s.parse::<u32>().ok())
-                .ok_or_else(|| {
-                    CtlError::failed(format!("无法解析 Start-Process 返回的 pid：{text:?}"))
-                })
-        }
-        #[cfg(not(windows))]
-        {
-            let child = ProcessCommand::new(exe)
-                .arg("--config")
-                .arg(config)
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .map_err(|e| CtlError::failed(format!("启动 {} 失败：{e}", exe.display())))?;
-            Ok(child.id())
         }
     }
 

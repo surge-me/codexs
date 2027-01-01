@@ -9,6 +9,7 @@
 
 mod actions;
 mod app;
+mod codex_switch_save;
 mod desktop_switches;
 mod feature_categories;
 mod feature_labels;
@@ -39,6 +40,7 @@ mod reload_notice;
 mod scroll_tuning;
 mod services_form;
 mod services_magpie;
+mod setting_switch_save;
 mod shell;
 mod sidebar_nav;
 mod theme;
